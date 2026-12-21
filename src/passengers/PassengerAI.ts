@@ -54,8 +54,13 @@ export class PassengerAI {
     p.head.rotation.x += (pitch - p.head.rotation.x) * f
     if (effective === 'LookingAtPlayer' || effective === 'Suspicious') p.aimEyesAt(EYE)
     else p.aimEyes(0, effective === 'LookingAtPhone' || effective === 'LookingAtBook' ? 0.12 : 0)
+    return effective !== 'Sleeping' && this.canSeePlayer()
+  }
+
+  canSeePlayer() {
+    const p = this.passenger
     const pos = p.head.getWorldPosition(new THREE.Vector3())
     const toward = EYE.clone().sub(pos)
-    return effective !== 'Sleeping' && toward.length() < 12 && gazeHits(p.gazeDirection(), toward)
+    return toward.length() < 12 && gazeHits(p.gazeDirection(), toward)
   }
 }

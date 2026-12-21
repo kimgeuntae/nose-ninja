@@ -53,6 +53,7 @@ export class PassengerManager {
     if (!alreadyAboard) {
       const doorZ = -6.12
       passenger.root.position.copy(point(2.65, doorZ))
+      passenger.root.rotation.y = -Math.PI / 2
       rider.path = [point(0, doorZ), point(0, place.z), point(place.x, place.z)]
       passenger.setPose(0, 0)
     }
@@ -98,6 +99,13 @@ export class PassengerManager {
     let watcher: Passenger | null = null
     for (const r of [...this.riders]) {
       const p = r.passenger
+      const moving = r.motion !== 'stationary'
+      if (moving) {
+        const blend = 1 - Math.exp(-dt * 6)
+        p.head.rotation.x *= 1 - blend
+        p.head.rotation.y *= 1 - blend
+        p.aimEyes(0, 0, 0.23, 0.16, blend)
+      }
       if (r.motion === 'standing-up') {
         r.pose = Math.max(0, r.pose - dt * 1.3)
         p.setPose(r.pose)
@@ -143,6 +151,7 @@ export class PassengerManager {
         if (r.ai.update(dt, pickingSeconds, eventId === 'selfie' || eventId === 'brake', time, eventId)) watcher = p
         p.body.rotation.z = eventId === 'brake' ? 0.13 : 0
       }
+      if (moving && r.ai.canSeePlayer()) watcher = p
     }
     this.assignWaitingRiders()
     return watcher
