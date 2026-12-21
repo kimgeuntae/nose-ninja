@@ -116,7 +116,7 @@ export class Passenger {
     this.head.position.y = 0.31
     this.head.rotation.order = 'YXZ'
     this.sleepMark.material = new THREE.SpriteMaterial({ map: sleepMarkTexture(), transparent: true, depthWrite: false })
-    this.sleepMark.scale.set(0.42, 0.21, 1)
+    this.sleepMark.scale.set(0.57, 0.285, 1)
     this.sleepMark.visible = false
     this.upper.add(this.sleepMark)
     oval(this.head, skin, 0, 0, 0, 0.174, 0.222, 0.17)
@@ -186,7 +186,7 @@ export class Passenger {
     this.sleepMark.visible = sleeping
     if (sleeping) {
       this.sleepMark.position.set(0.10 + Math.sin(time * 1.5 + phase) * 0.025,
-        0.66 + Math.sin(time * 2 + phase) * 0.035, 0.04)
+        0.73 + Math.sin(time * 2 + phase) * 0.035, 0.04)
     }
   }
 
