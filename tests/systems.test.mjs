@@ -167,3 +167,50 @@ test('a passenger must lean clear of a pole before seeing the player', async () 
   assert.equal(poleBlocksSight({ x: 1.3, y: 1.5, z: -6 }, player), false)
   assert.equal(poleBlocksSight({ x: 1.84, y: 3, z: -6 }, { x: 0, y: 3, z: 2 }), false)
 })
+
+test('falls start and recover within the animation window', async () => {
+  const { fallAngle, FALL_DURATION } = await import('../src/passengers/PassengerFall.ts')
+  assert.equal(fallAngle(0), 0)
+  assert.ok(fallAngle(0.2) > 0 && fallAngle(0.2) < 1.5)
+  assert.equal(fallAngle(0.6), 1.5)
+  assert.equal(fallAngle(FALL_DURATION), 0)
+})
+
+test('the replacement driver takes over once after a long run', () => {
+  const events = new EventSystem()
+  events.update(0.01, 28, 359)
+  assert.equal(events.hijacked, false)
+  events.update(0.01, 28, 360)
+  assert.equal(events.current?.id, 'hijack')
+  events.update(10, 28, 370)
+  assert.equal(events.hijacked, true)
+  assert.equal(events.current, null)
+})
+
+test('city lookup finds nearby cities and handles distant coordinates', async () => {
+  const { nearestCity } = await import('../src/leaderboard/CityLocator.ts')
+  const cities = [['서울', 'KR', 37.56, 126.98], ['부산', 'KR', 35.18, 129.08]]
+  assert.equal(nearestCity(cities, 37.57, 126.99)?.name, '서울')
+  assert.equal(nearestCity(cities, 0, 0), undefined)
+})
+
+test('rank titles and scores follow picking duration', async () => {
+  const { rankTitle, sortScores, cleanText } = await import('../src/leaderboard/Leaderboard.ts')
+  assert.equal(rankTitle(0), '신입 닌자')
+  assert.equal(rankTitle(120), '전설의 닌자')
+  assert.equal(cleanText('  닌자  ', 16), '닌자')
+  assert.deepEqual(sortScores([{ id: 'a', picking: 2 }, { id: 'b', picking: 5 }]).map(s => s.id), ['b', 'a'])
+})
+
+test('sleep ends naturally or on waking and standing passengers stay awake', async () => {
+  const { SleepCycle } = await import('../src/passengers/SleepCycle.ts')
+  const sleep = new SleepCycle(() => 0)
+  sleep.sleepFor(2)
+  assert.equal(sleep.update(1, true, false), true)
+  assert.equal(sleep.update(1, true, false), false)
+  sleep.sleepFor(10)
+  assert.equal(sleep.update(0, true, true), false)
+  sleep.sleepFor(10)
+  assert.equal(sleep.update(0, false, false), false)
+  assert.equal(sleep.update(1000, false, false), false)
+})

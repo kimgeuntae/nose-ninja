@@ -1,5 +1,6 @@
 import { formatTime, type BestRecords, type RunStats } from '../systems/RunSystems'
 import type { BusEvent } from '../systems/EventSystem'
+import { RankingUI } from '../leaderboard/RankingUI'
 
 const emblem = `<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="currentColor" d="M24 3 42 12v20L24 45 6 32V12z"/><path fill="#1d3029" d="M10 18c9-5 19-5 28 0l-3 8c-8-3-14-3-22 0z"/><path fill="#f2e6cc" d="m14 19 8 2-5 2zm20 0-8 2 5 2z"/><path fill="#1d3029" d="m24 24-4 8 4 3 4-3z"/></svg>`
 const speaker = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="m17 9 5 6m0-6-5 6"/></svg>`
@@ -13,6 +14,7 @@ export class UI {
   private hud: HTMLElement
   private soundButton: HTMLButtonElement
   private soundOn = false
+  private ranking: RankingUI
   constructor(root: HTMLElement, onStart: () => void, onSound: (on: boolean) => void) {
     this.root = root
     root.innerHTML = `
@@ -31,6 +33,7 @@ export class UI {
           <p class="description">승객의 시선을 피해 몰래 코를 파세요.<br>오래 버틸수록 버스는 더 위험해집니다.</p>
           <button class="primary start" type="button"><span>START GAME</span><span class="arrow">↗</span></button>
           <div class="best-start"></div>
+          <button class="open-ranking secondary" type="button">랭킹 보기</button>
         </section>
         <section class="hud" hidden>
           <div class="hud-stats">
@@ -45,8 +48,20 @@ export class UI {
           <p id="reason"></p>
           <div class="result-main"><span class="label">TOTAL NOSE PICKING TIME</span><strong id="result-pick"></strong></div>
           <div class="best-over"></div>
+          <div class="rank-title">RANK · <b id="result-rank"></b></div>
+          <form class="score-form">
+            <label>이름 또는 이니셜<input id="score-name" maxlength="16" required autocomplete="nickname"></label>
+            <label>도시<input id="score-city" maxlength="40" required></label>
+            <div class="score-actions"><button class="locate secondary" type="button">GPS로 도시 찾기</button><button class="secondary" type="submit">기록 등록</button></div>
+            <small id="score-status" role="status"></small>
+          </form>
           <button class="primary retry" type="button"><span>RETRY</span><span class="arrow">↗</span></button>
         </section>
+        <dialog class="ranking-dialog">
+          <h2>RANKING</h2>
+          <div class="score-actions"><button class="all-ranks secondary" type="button">전체</button><button class="city-ranks secondary" type="button">내 도시</button><button class="close-ranking secondary" type="button">닫기</button></div>
+          <p class="ranking-status" role="status"></p><ol class="ranking-list"></ol>
+        </dialog>
         <footer class="controls">
           <span class="controls-title">CONTROLS</span>
           <span class="control"><kbd>SPACE</kbd><span>또는</span><kbd>좌클릭</kbd><b>누르고 있기 · 코 파기</b></span>
@@ -54,6 +69,7 @@ export class UI {
           <span class="footer-end">NOSE NINJA <i>●</i> V1.0</span>
         </footer>
       </main>`
+    this.ranking = new RankingUI(root)
     this.canvasHost = root.querySelector('#world')!
     this.startPanel = root.querySelector('.start-panel')!
     this.overPanel = root.querySelector('.over-panel')!
@@ -84,6 +100,7 @@ export class UI {
   }
   gameOver(stats: RunStats, best: BestRecords, reason: string, detectedOnLeft: boolean) {
     this.hud.hidden = true
+    this.ranking.setResult(stats.picking)
     this.overPanel.hidden = false
     this.overPanel.classList.toggle('panel-right', detectedOnLeft)
     this.set('#reason', reason)

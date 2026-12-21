@@ -127,3 +127,30 @@ kbd { font: 700 10px/1.2 inherit; font-family: inherit; font-size: 10px; font-we
 
 .over-panel.panel-right { left: auto; right: 32px }
 @media (max-width: 700px) { .over-panel.panel-right { right: 12px } }
+
+.secondary {
+  border: 1px solid #718067; border-radius: 6px; background: #263b2d;
+  color: var(--paper); padding: 7px 10px; font-size: 12px;
+}
+.secondary:hover { border-color: var(--lime); color: var(--lime) }
+.open-ranking { margin-top: 10px; width: 100% }
+.over-panel { max-height: calc(100vh - 145px); overflow-y: auto }
+.rank-title { color: var(--lime); font-size: 13px; margin: 8px 0 }
+.score-form, .score-form label { display: grid; gap: 5px }
+.score-form { gap: 9px; margin: 12px 0 }
+.score-form label, #score-status, .ranking-status { color: #c5cdb8; font-size: 12px }
+.score-form input {
+  min-width: 0; width: 100%; border: 1px solid #718067; border-radius: 5px;
+  padding: 7px; background: #192c20; color: var(--paper); font: inherit;
+}
+.score-actions { display: flex; flex-wrap: wrap; gap: 6px }
+.ranking-dialog {
+  width: min(460px, calc(100vw - 28px)); max-height: 75vh; overflow-y: auto;
+  border: 1px solid #718067; border-radius: 12px; padding: 22px;
+  background: #1e3024; color: var(--paper);
+}
+.ranking-dialog::backdrop { background: #101b15aa }
+.ranking-dialog h2 { font-size: 34px; color: var(--lime); margin-bottom: 16px }
+.ranking-status { margin-top: 12px }
+.ranking-list { padding-left: 0; list-style: none; font-size: 13px }
+.ranking-list li { border-bottom: 1px solid #71806755; padding: 8px 0 }

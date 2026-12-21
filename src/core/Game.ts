@@ -61,6 +61,7 @@ export class Game {
     this.mirrorCheck = new MirrorCheckSystem()
     this.mirrorClock = 1
     this.events = new EventSystem()
+    this.bus.setHijacked(false)
     if (this.state === 'over') this.passengers.reset()
     this.bus.clearDetection()
     this.input.reset()
@@ -96,9 +97,10 @@ export class Game {
       if (this.state === 'playing') {
         this.timer.update(dt, picking)
         this.mirrorCheck.update(dt, this.timer.stats.picking)
-        const driverWatching = this.bus.updateDriver(dt, this.mirrorCheck.active, this.mirrorCheck.elapsed)
         const d = difficulty(this.timer.stats.elapsed)
-        this.events.update(dt, d.eventInterval)
+        this.events.update(dt, d.eventInterval, this.timer.stats.elapsed, this.passengers.hasDrunk)
+        this.bus.setHijacked(this.events.hijacked)
+        const driverWatching = this.bus.updateDriver(dt, this.mirrorCheck.active, this.mirrorCheck.elapsed)
         const eventId = this.events.current?.id
         const watcher = this.passengers.update(dt, this.timer.stats.elapsed, d.capacity, this.timer.stats.picking, eventId)
         if (picking && !this.wasPicking) this.sound.ping(430, 0.07)
