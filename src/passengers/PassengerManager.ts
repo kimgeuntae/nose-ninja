@@ -13,13 +13,12 @@ interface Rider {
   path: THREE.Vector3[]
   pose: number
   leaving: boolean
-  door: number
 }
 const variants = [
   { skin: '#e0a27b', coat: '#77638a', hair: '#544039', persona: 'skeptic', style: 2 },
   { skin: '#a96e50', coat: '#5c8279', hair: '#302820', persona: 'phone', style: 0 },
   { skin: '#d59870', coat: '#b66c4b', hair: '#493126', persona: 'observer', style: 1 },
-  { skin: '#c58d69', coat: '#557396', hair: '#382d26', persona: 'window', style: 2 },
+  { skin: '#c58d69', coat: '#557396', hair: '#382d26', persona: 'book', style: 2 },
   { skin: '#e2ab82', coat: '#8c7858', hair: '#a3917c', persona: 'sleepy', style: 1 },
 ] as const
 const point = (x: number, z: number) => new THREE.Vector3(x, 0, z)
@@ -39,21 +38,21 @@ export class PassengerManager {
     this.bus.passengers.length = 0
     this.riders = initialSpecs.map(spec => {
       const place = seatPlaces.find(s => s.x === spec.x && s.z === spec.z)!
-      return this.create(spec, place, true, 0)
+      return this.create(spec, place, true)
     })
     this.nextArrival = 8
     this.nextExit = 40
     this.variant = 0
   }
-  private create(spec: PassengerSpec, place: Place, alreadyAboard: boolean, door: number): Rider {
+  private create(spec: PassengerSpec, place: Place, alreadyAboard: boolean): Rider {
     const passenger = this.bus.addPassenger(spec)
     const rider: Rider = {
       passenger, ai: new PassengerAI(passenger), place, motion: alreadyAboard ? 'stationary' : 'walking',
-      path: [], pose: alreadyAboard && place.pose === 'seated' ? 1 : 0, leaving: false, door,
+      path: [], pose: alreadyAboard && place.pose === 'seated' ? 1 : 0, leaving: false,
     }
     if (!alreadyAboard) {
-      const doorZ = door === 0 ? -6.12 : 2.96
-      passenger.root.position.copy(point(1.9, doorZ))
+      const doorZ = -6.12
+      passenger.root.position.copy(point(2.65, doorZ))
       rider.path = [point(0, doorZ), point(0, place.z), point(place.x, place.z)]
       passenger.setPose(0, 0)
     }
@@ -73,13 +72,18 @@ export class PassengerManager {
       rider.motion = 'walking'
     }
   }
-  update(dt: number, time: number, capacity: number, speed: number, eventId?: string) {
+  get doors() {
+    const near = (z: number) => this.riders.some(r => r.motion === 'walking' &&
+      r.passenger.root.position.x > 1.15 && Math.abs(r.passenger.root.position.z - z) < 0.65)
+    return { front: near(-6.12), rear: near(2.96) }
+  }
+  update(dt: number, time: number, capacity: number, pickingSeconds: number, eventId?: string) {
     if (time >= this.nextArrival && this.riders.length < capacity) {
       const place = this.reserve()
       if (place) {
         const index = this.variant++
         const spec = { ...place, ...variants[index % variants.length] }
-        this.riders.push(this.create(spec, place, false, index % 2))
+        this.riders.push(this.create(spec, place, false))
       }
       this.nextArrival = time + Math.max(5, 12 - Math.floor(time / 60))
     }
@@ -98,8 +102,8 @@ export class PassengerManager {
         r.pose = Math.max(0, r.pose - dt * 1.3)
         p.setPose(r.pose)
         if (r.pose === 0) {
-          const doorZ = r.door === 0 ? -6.12 : 2.96
-          r.path = [point(0, p.root.position.z), point(0, doorZ), point(1.9, doorZ)]
+          const doorZ = 2.96
+          r.path = [point(0, p.root.position.z), point(0, doorZ), point(2.65, doorZ)]
           r.motion = 'walking'
         }
       } else if (r.motion === 'walking') {
@@ -136,7 +140,7 @@ export class PassengerManager {
       } else {
         p.setPose(r.pose)
         p.root.rotation.y = r.place.yaw
-        if (r.ai.update(dt, speed, eventId === 'selfie' || eventId === 'brake', time, eventId)) watcher = p.spec.persona
+        if (r.ai.update(dt, pickingSeconds, eventId === 'selfie' || eventId === 'brake', time, eventId)) watcher = p.spec.persona
         p.body.rotation.z = eventId === 'brake' ? 0.13 : 0
       }
     }

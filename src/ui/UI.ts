@@ -7,6 +7,7 @@ const loud = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
 
 export class UI {
   readonly canvasHost: HTMLElement
+  readonly mirrorView: HTMLElement
   private root: HTMLElement
   private startPanel: HTMLElement
   private overPanel: HTMLElement
@@ -24,6 +25,10 @@ export class UI {
           <div class="route"><span class="route-num">09</span><span>CITY BUS <i></i> NIGHT SHIFT</span></div>
           <button class="sound" type="button" aria-label="소리 켜기" aria-pressed="false">${speaker}<span>음소거</span></button>
         </header>
+        <div class="driver-mirror" aria-label="기사 룸미러">
+          <div class="mirror-view"></div>
+          <div class="mirror-caption"><span>ROOM MIRROR</span><b id="mirror-state">전방 주시</b></div>
+        </div>
         <section class="start-panel panel">
           <div class="eyebrow"><span class="dot"></span> STEALTH SURVIVAL <span class="slash">/</span> 001</div>
           <h1>NOSE<br><span>NINJA</span><b class="title-mark">✦</b></h1>
@@ -55,6 +60,7 @@ export class UI {
         </footer>
       </main>`
     this.canvasHost = root.querySelector('#world')!
+    this.mirrorView = root.querySelector('.mirror-view')!
     this.startPanel = root.querySelector('.start-panel')!
     this.overPanel = root.querySelector('.over-panel')!
     this.hud = root.querySelector('.hud')!
@@ -79,6 +85,8 @@ export class UI {
   playing() { this.startPanel.hidden = true; this.overPanel.hidden = true; this.hud.hidden = false }
   update(stats: RunStats, picking: boolean, event: BusEvent | null, mirrorChecking: boolean) {
     this.set('#pick-time', formatTime(stats.picking))
+    this.set('#mirror-state', mirrorChecking ? '나를 확인 중' : '전방 주시')
+    this.root.querySelector('.driver-mirror')!.classList.toggle('checking', mirrorChecking)
     this.set('#event-text', mirrorChecking ? '기사 룸미러 확인 중' : event?.label ?? '평온한 주행')
     this.set('#pick-status', picking ? '● 코 파는 중' : '손 내림 · READY')
   }

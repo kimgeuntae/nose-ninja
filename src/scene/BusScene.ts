@@ -60,7 +60,7 @@ function seat(parent: THREE.Object3D, x: number, z: number, yaw: number) {
 
 export const initialSpecs: PassengerSpec[] = [
   { x: -1.48, z: 1.2, yaw: 1.05, persona: 'phone', pose: 'seated', skin: '#b97854', coat: '#a35a42', hair: '#302824', style: 1 },
-  { x: 1.48, z: -0.25, yaw: -1.10, persona: 'window', pose: 'seated', skin: '#e1a47c', coat: '#526b88', hair: '#48352a', style: 2 },
+  { x: 1.48, z: -0.25, yaw: -1.10, persona: 'book', pose: 'seated', skin: '#e1a47c', coat: '#526b88', hair: '#48352a', style: 2 },
   { x: -1.48, z: -3.2, yaw: 0.85, persona: 'sleepy', pose: 'seated', skin: '#dca17b', coat: '#c1974d', hair: '#c1b3a1', style: 2 },
   { x: 1.48, z: -3.2, yaw: -1.1, persona: 'observer', pose: 'seated', skin: '#986044', coat: '#7d5968', hair: '#302725', style: 0 },
   { x: -1.48, z: -1.7, yaw: 1.05, persona: 'skeptic', pose: 'seated', skin: '#d39469', coat: '#47766c', hair: '#37302a', style: 1 },
@@ -72,9 +72,9 @@ export class BusScene {
   readonly passengers: Passenger[] = []
   private city: THREE.CanvasTexture
   private driver: Passenger
-  private mirror: THREE.Mesh
-  private mirrorPlayer = new THREE.Group()
-  readonly mirrorCamera = new THREE.PerspectiveCamera(19, 0.40 / 0.115, 0.08, 30)
+  private doorLeaves: { group: THREE.Group; z: number; side: number; door: 'front' | 'rear' }[] = []
+  private doorAmount = { front: 0, rear: 0 }
+  readonly mirrorCamera = new THREE.PerspectiveCamera(28, 3.2, 0.08, 30)
   constructor() {
     const s = this.scene
     s.background = new THREE.Color('#b8c6ad')
@@ -93,15 +93,29 @@ export class BusScene {
     box(s, '#596358', 0, 0.005, -0.7, 1.34, 0.025, 12.8)
     for (const side of [-1, 1]) {
       box(s, rail, side * 0.69, 0.025, -0.6, 0.035, 0.025, 12.8)
-      box(s, '#788875', side * 2.24, 0.51, -0.6, 0.16, 1.03, 13)
-      box(s, frame, side * 2.23, 1.04, -0.6, 0.20, 0.12, 13)
+      const openings: [number, number][] = [[-6.67, -5.57], [2.41, 3.51]]
+      const segments = (start: number, end: number): [number, number][] => {
+        let parts: [number, number][] = [[start, end]]
+        if (side < 0) return parts
+        for (const [lo, hi] of openings) parts = parts.flatMap(([a, b]) =>
+          b <= lo || a >= hi ? [[a, b] as [number, number]] :
+            [[a, Math.min(b, lo)], [Math.max(a, hi), b]].filter(([x, y]) => y - x > 0.02) as [number, number][])
+        return parts
+      }
+      for (const [a, b] of segments(-7.1, 5.9)) {
+        box(s, '#788875', side * 2.24, 0.51, (a + b) / 2, 0.16, 1.03, b - a)
+        box(s, frame, side * 2.23, 1.04, (a + b) / 2, 0.20, 0.12, b - a)
+      }
       box(s, frame, side * 2.23, 2.73, -0.6, 0.20, 0.19, 13)
       for (let z = -6.9; z < 5.8; z += 2.12) {
-        const panel = mesh(s, new THREE.PlaneGeometry(1.98, 1.57), glassView, side * 2.24, 1.89, z + 1.06)
-        panel.rotation.y = Math.PI / 2
-        box(s, frame, side * 2.22, 1.89, z, 0.19, 1.72, 0.12)
-        box(s, '#9caa91', side * 2.18, 2.33, z + 1.06, 0.055, 0.035, 1.98)
-        box(s, '#9eaa91', side * 2.12, 0.78, z + 1.06, 0.04, 0.045, 1.84)
+        for (const [a, b] of segments(z + 0.07, z + 2.05)) {
+          const panel = mesh(s, new THREE.PlaneGeometry(b - a, 1.57), glassView, side * 2.24, 1.89, (a + b) / 2)
+          panel.rotation.y = Math.PI / 2
+          box(s, '#9caa91', side * 2.18, 2.33, (a + b) / 2, 0.055, 0.035, b - a)
+          box(s, '#9eaa91', side * 2.12, 0.78, (a + b) / 2, 0.04, 0.045, b - a)
+        }
+        if (side < 0 || !openings.some(([a, b]) => z > a && z < b))
+          box(s, frame, side * 2.22, 1.89, z, 0.19, 1.72, 0.12)
       }
       rod(s, rail, [side * 0.91, 2.52, -6.7], [side * 0.91, 2.52, 5.7], 0.042)
       for (const z of [-5.6, -2.0, 1.7, 5.1]) {
@@ -130,27 +144,15 @@ export class BusScene {
     box(s, '#35473f', -1.35, 1.04, -6.35, 1.52, 0.31, 0.75, 0.12)
     const wheel = ring(s, '#28362f', -1.35, 1.25, -5.99, 0.24, 0.028)
     wheel.rotation.x = -0.65
+    wheel.layers.set(1)
+    this.camera.layers.enable(1)
     seat(s, -1.38, -5.65, Math.PI)
     const driver = new Passenger({ x: -1.38, z: -5.65, yaw: Math.PI, persona: 'observer', pose: 'seated', skin: '#ab7757', coat: '#34495b', hair: '#3e3029', style: 0 })
     this.driver = driver
     s.add(driver.root)
-    // Rear-view mirror and destination display.
-    rod(s, '#45564b', [-1.05, 2.72, -6.75], [-1.05, 2.40, -6.55], 0.028)
-    box(s, '#304239', -1.05, 2.37, -6.50, 0.48, 0.17, 0.075, 0.05)
-    this.mirror = mesh(s, new THREE.PlaneGeometry(0.40, 0.115),
-      new THREE.MeshBasicMaterial({ color: '#a9c0ae', side: THREE.DoubleSide }), -1.05, 2.37, -6.435)
-    this.mirrorCamera.position.set(-1.05, 2.37, -6.42)
-    this.mirrorCamera.lookAt(EYE)
-    // A player model is visible only in the driver's mirror.
-    s.add(this.mirrorPlayer)
-    this.mirrorPlayer.position.copy(EYE)
-    oval(this.mirrorPlayer, '#d59370', 0, 0, -0.02, 0.17, 0.21, 0.16)
-    oval(this.mirrorPlayer, '#392d27', 0, 0.15, 0.015, 0.18, 0.09, 0.17)
-    oval(this.mirrorPlayer, '#586d66', 0, -0.40, 0.01, 0.25, 0.25, 0.15)
-    oval(this.mirrorPlayer, '#d59370', 0, -0.045, -0.17, 0.055, 0.065, 0.065)
-    oval(this.mirrorPlayer, '#d59370', 0.09, -0.13, -0.19, 0.06, 0.09, 0.045)
-    rod(this.mirrorPlayer, '#d59370', [0.07, -0.12, -0.20], [0.035, -0.06, -0.22], 0.025)
-    this.mirrorPlayer.visible = false
+    // The central mirror display uses a dedicated view of the driver's face.
+    this.mirrorCamera.position.set(-1.38, 1.58, -6.75)
+    this.mirrorCamera.lookAt(-1.38, 1.43, -5.65)
     const sign = document.createElement('canvas')
     sign.width = 512
     sign.height = 80
@@ -165,12 +167,20 @@ export class BusScene {
     const signTexture = new THREE.CanvasTexture(sign)
     signTexture.colorSpace = THREE.SRGBColorSpace
     mesh(s, new THREE.PlaneGeometry(1.42, 0.22), new THREE.MeshBasicMaterial({ map: signTexture }), 0.73, 2.53, -6.80)
-    // Door frames at the front and rear of the right side.
-    for (const z of [-6.12, 2.96]) {
-      for (const edge of [-0.55, 0, 0.55])
-        box(s, '#465a4d', 2.12, 1.34, z + edge, 0.075, 2.62, 0.045)
-      box(s, rail, 2.08, 1.18, z - 0.08, 0.07, 0.38, 0.035)
-      box(s, rail, 2.08, 1.18, z + 0.08, 0.07, 0.38, 0.035)
+    // Sliding door leaves open as passengers cross the front and rear thresholds.
+    for (const [door, z] of [['front', -6.12], ['rear', 2.96]] as const) {
+      for (const side of [-1, 1]) {
+        const group = new THREE.Group()
+        const center = z + side * 0.275
+        group.position.set(2.22, 0, center)
+        s.add(group)
+        box(group, frame, 0, 0.52, 0, 0.09, 1.04, 0.54)
+        for (const edge of [-0.25, 0.25]) box(group, frame, 0, 1.88, edge, 0.09, 1.72, 0.04)
+        const pane = mesh(group, new THREE.PlaneGeometry(0.48, 1.56), glassView, 0, 1.89, 0)
+        pane.rotation.y = Math.PI / 2
+        box(group, rail, -0.07, 1.20, -side * 0.15, 0.055, 0.35, 0.035)
+        this.doorLeaves.push({ group, z: center, side, door })
+      }
     }
     for (const place of seatPlaces) seat(s, Math.sign(place.x) * 1.72, place.z, place.yaw)
   }
@@ -180,25 +190,18 @@ export class BusScene {
     this.scene.add(p.root)
     return p
   }
-  setMirrorTexture(texture: THREE.Texture) {
-    const material = this.mirror.material as THREE.MeshBasicMaterial
-    material.color.set('#ffffff')
-    material.map = texture
-    material.needsUpdate = true
-  }
-  prepareMirror(picking: boolean) {
-    this.mirror.visible = false
-    this.mirrorPlayer.visible = true
-    this.mirrorPlayer.children.slice(-2).forEach(child => { child.visible = picking })
-  }
-  endMirror() {
-    this.mirror.visible = true
-    this.mirrorPlayer.visible = false
+  updateDoors(dt: number, doors: { front: boolean; rear: boolean }) {
+    for (const door of ['front', 'rear'] as const) {
+      const target = doors[door] ? 1 : 0
+      this.doorAmount[door] += (target - this.doorAmount[door]) * Math.min(1, dt * 5)
+    }
+    for (const leaf of this.doorLeaves)
+      leaf.group.position.z = leaf.z + leaf.side * 0.54 * this.doorAmount[leaf.door]
   }
   updateDriver(dt: number, checkingMirror: boolean) {
     const f = 1 - Math.exp(-dt * 5)
-    this.driver.head.rotation.x += ((checkingMirror ? -0.32 : 0) - this.driver.head.rotation.x) * f
-    this.driver.head.rotation.y += ((checkingMirror ? -0.18 : 0) - this.driver.head.rotation.y) * f
+    this.driver.head.rotation.x += ((checkingMirror ? -0.18 : 0) - this.driver.head.rotation.x) * f
+    this.driver.head.rotation.y += ((checkingMirror ? -1.15 : 0) - this.driver.head.rotation.y) * f
   }
   updateEnvironment(dt: number) {
     this.city.offset.x = (this.city.offset.x + dt * 0.012) % 1

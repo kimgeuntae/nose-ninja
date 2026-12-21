@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { oval, rod } from '../scene/geometry'
+import { material, oval, rod } from '../scene/geometry'
 
 export class HandController {
   readonly scene = new THREE.Scene()
@@ -14,16 +14,38 @@ export class HandController {
     this.scene.add(light)
     // Camera-space geometry stays fixed to the player's eye line.
     const skin = '#d59370'
-    const nose = new THREE.Group()
-    nose.position.set(0, -0.35, -0.70)
-    nose.scale.setScalar(0.75)
-    this.scene.add(nose)
-    oval(nose, skin, 0, 0.015, 0, 0.067, 0.105, 0.065)
-    oval(nose, skin, 0, -0.038, 0.025, 0.090, 0.052, 0.078)
-    for (const side of [-1, 1]) {
-      oval(nose, skin, side * 0.075, -0.045, 0.005, 0.045, 0.04, 0.05)
-      oval(nose, '#694334', side * 0.053, -0.059, 0.091, 0.024, 0.013, 0.020)
+    // A tapered bridge extends beyond the near edge of the view. Only its
+    // upper surface and the tip are visible from the player's eye position.
+    const profile = [
+      [0.025, -0.50, -0.32, 0.052, 0.085],
+      [0.005, -0.45, -0.48, 0.049, 0.075],
+      [-0.025, -0.40, -0.62, 0.055, 0.060],
+      [-0.035, -0.39, -0.72, 0.085, 0.052],
+      [-0.038, -0.405, -0.78, 0.044, 0.033],
+      [-0.038, -0.415, -0.80, 0.002, 0.003],
+    ]
+    const curve = new THREE.CatmullRomCurve3(profile.map(p => new THREE.Vector3(p[0], p[1], p[2])))
+    const vertices: number[] = [], indices: number[] = []
+    const rings = 40, slices = 24
+    for (let i = 0; i <= rings; i++) {
+      const t = i / rings, center = curve.getPoint(t)
+      const f = t * (profile.length - 1), j = Math.min(profile.length - 2, Math.floor(f)), blend = f - j
+      const w = THREE.MathUtils.lerp(profile[j][3], profile[j + 1][3], blend)
+      const h = THREE.MathUtils.lerp(profile[j][4], profile[j + 1][4], blend)
+      for (let k = 0; k < slices; k++) {
+        const angle = k / slices * Math.PI * 2
+        vertices.push(center.x + Math.cos(angle) * w, center.y + Math.sin(angle) * h, center.z)
+        if (i < rings) {
+          const a = i * slices + k, b = i * slices + (k + 1) % slices
+          indices.push(a, a + slices, b, b, a + slices, b + slices)
+        }
+      }
     }
+    const noseGeometry = new THREE.BufferGeometry()
+    noseGeometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3))
+    noseGeometry.setIndex(indices)
+    noseGeometry.computeVertexNormals()
+    this.scene.add(new THREE.Mesh(noseGeometry, material(skin, 0.82)))
     this.scene.add(this.hand)
     oval(this.hand, skin, 0.095, -0.075, 0.015, 0.080, 0.105, 0.047)
     rod(this.hand, skin, [0.06, -0.02, 0.01], [0.015, 0.065, -0.005], 0.028)
@@ -37,7 +59,7 @@ export class HandController {
     oval(this.hand, skin, 0.015, -0.065, 0.035, 0.032, 0.07, 0.034)
     rod(this.hand, skin, [0.11, -0.13, 0.02], [0.14, -0.29, 0.02], 0.055)
     oval(this.hand, '#586d66', 0.15, -0.30, 0.02, 0.072, 0.08, 0.066)
-    this.hand.position.z = -0.57
+    this.hand.position.z = -0.66
   }
   resize(aspect: number, fov: number) {
     this.camera.aspect = aspect
@@ -51,10 +73,10 @@ export class HandController {
     this.phase += dt * 9
     const a = this.amount
     // The fingertip reaches the right nostril, then makes short circular strokes.
-    const strokeX = Math.sin(this.phase) * 0.009 * a
-    const strokeY = Math.cos(this.phase) * 0.007 * a
-    this.hand.position.set(0.29 * (1 - a) + 0.085 * a + strokeX,
-      -0.80 * (1 - a) - 0.435 * a + strokeY, -0.52)
+    const strokeX = Math.sin(this.phase) * 0.006 * a
+    const strokeY = Math.cos(this.phase) * 0.005 * a
+    this.hand.position.set(0.29 * (1 - a) + 0.075 * a + strokeX,
+      -0.90 * (1 - a) - 0.52 * a + strokeY, -0.66)
     this.hand.rotation.z = 0.28 * (1 - a) + (0.25 + 0.07 * Math.sin(this.phase)) * a
   }
 }

@@ -24,18 +24,18 @@ export class EventSystem {
 }
 
 export class MirrorCheckSystem {
-  private untilCheck = 9
+  private untilCheck = 20
   private checkingFor = 0
   private elapsedCheck = 0
   get active() { return this.checkingFor > 0 }
-  get watching() { return this.active && this.elapsedCheck >= 0.3 }
-  update(dt: number) {
+  get watching() { return this.active && this.elapsedCheck >= 0.55 }
+  update(dt: number, pickingSeconds = 0) {
     if (this.active) {
       this.checkingFor = Math.max(0, this.checkingFor - dt)
       this.elapsedCheck += dt
-      if (!this.active) this.untilCheck = 14 + Math.random() * 8
+      if (!this.active) this.untilCheck = 26 + Math.random() * 12
     } else {
-      this.untilCheck -= dt
+      this.untilCheck -= dt * (1 + 1.2 * (1 - Math.exp(-pickingSeconds / 55)))
       if (this.untilCheck <= 0) {
         this.checkingFor = 2.8
         this.elapsedCheck = 0

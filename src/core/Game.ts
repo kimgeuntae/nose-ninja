@@ -39,7 +39,11 @@ export class Game {
   private passengers = new PassengerManager(this.bus)
   private timer = new PickingTimeSystem()
   private mirrorCheck = new MirrorCheckSystem()
-  private mirrorTarget = new THREE.WebGLRenderTarget(256, 74)
+  private mirrorTarget = new THREE.WebGLRenderTarget(384, 120)
+  private mirrorOverlay = new THREE.Scene()
+  private overlayCamera = new THREE.OrthographicCamera(0, 1, 1, 0, -1, 1)
+  private mirrorQuad = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({ map: this.mirrorTarget.texture }))
   private mirrorClock = 1
   private events = new EventSystem()
   private sound = new Sound()
@@ -57,7 +61,9 @@ export class Game {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     this.renderer.autoClear = false
     this.mirrorTarget.texture.colorSpace = THREE.SRGBColorSpace
-    this.bus.setMirrorTexture(this.mirrorTarget.texture)
+    this.mirrorTarget.texture.repeat.x = -1
+    this.mirrorTarget.texture.offset.x = 1
+    this.mirrorOverlay.add(this.mirrorQuad)
     this.ui.canvasHost.appendChild(this.renderer.domElement)
     this.renderer.domElement.setAttribute('aria-label', '고정된 시내버스 1인칭 게임 화면')
     this.input.attach(() => this.state === 'playing')
@@ -72,6 +78,12 @@ export class Game {
     this.renderer.setSize(w, h)
     this.bus.resize(w, h)
     this.hand.resize(w / h, this.bus.camera.fov)
+    const rect = this.ui.mirrorView.getBoundingClientRect()
+    this.overlayCamera.right = w
+    this.overlayCamera.top = h
+    this.overlayCamera.updateProjectionMatrix()
+    this.mirrorQuad.position.set(rect.left + rect.width / 2, h - rect.top - rect.height / 2, 0)
+    this.mirrorQuad.scale.set(rect.width, rect.height, 1)
   }
   private start() {
     this.timer = new PickingTimeSystem()
@@ -109,11 +121,11 @@ export class Game {
       this.hand.update(dt, picking, this.input.urgent)
       if (this.state === 'playing') {
         this.timer.update(dt, picking)
-        this.mirrorCheck.update(dt)
+        this.mirrorCheck.update(dt, this.timer.stats.picking)
         const d = difficulty(this.timer.stats.elapsed)
         this.events.update(dt, d.eventInterval)
         const eventId = this.events.current?.id
-        const watcher = this.passengers.update(dt, this.timer.stats.elapsed, d.capacity, d.speed, eventId)
+        const watcher = this.passengers.update(dt, this.timer.stats.elapsed, d.capacity, this.timer.stats.picking, eventId)
         if (picking && !this.wasPicking) this.sound.ping(430, 0.07)
         if (eventId && eventId !== this.lastEvent) this.sound.ping(620, 0.18)
         this.lastEvent = eventId ?? ''
@@ -129,20 +141,21 @@ export class Game {
       } else if (this.state === 'start') {
         this.passengers.update(dt, 0, 5, 1)
       }
+      this.bus.updateDoors(dt, this.passengers.doors)
       this.mirrorClock += dt
-      if (this.mirrorClock >= (this.mirrorCheck.active ? 0.2 : 0.75)) {
+      if (this.mirrorClock >= (this.mirrorCheck.active ? 0.12 : 0.4)) {
         this.mirrorClock = 0
-        this.bus.prepareMirror(picking)
         this.renderer.setRenderTarget(this.mirrorTarget)
         this.renderer.clear()
         this.renderer.render(this.bus.scene, this.bus.mirrorCamera)
         this.renderer.setRenderTarget(null)
-        this.bus.endMirror()
       }
       this.renderer.clear()
       this.renderer.render(this.bus.scene, this.bus.camera)
       this.renderer.clearDepth()
       this.renderer.render(this.hand.scene, this.hand.camera)
+      this.renderer.clearDepth()
+      this.renderer.render(this.mirrorOverlay, this.overlayCamera)
     }
     requestAnimationFrame(next => this.frame(next))
   }
