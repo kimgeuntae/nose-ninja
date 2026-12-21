@@ -119,8 +119,10 @@ export class BusScene {
       }
       rod(s, rail, [side * 0.91, 2.52, -6.7], [side * 0.91, 2.52, 5.7], 0.042)
       for (const z of [-5.6, -2.0, 1.7, 5.1]) {
-        rod(s, rail, [side * 0.92, 0.06, z], [side * 0.92, 2.75, z], 0.033)
-        oval(s, '#a48342', side * 0.92, 0.07, z, 0.09, 0.035, 0.09)
+        // Keep full-height uprights against the walls, away from passenger faces.
+        rod(s, rail, [side * 2.12, 0.06, z], [side * 2.12, 2.75, z], 0.033)
+        oval(s, '#a48342', side * 2.12, 0.07, z, 0.09, 0.035, 0.09)
+        rod(s, rail, [side * 0.91, 2.52, z], [side * 0.91, 2.77, z], 0.03)
       }
       for (let z = -5.8; z < 5; z += 1.15) {
         rod(s, '#4d5545', [side * 0.91, 2.51, z], [side * 0.91, 2.31, z], 0.018)
