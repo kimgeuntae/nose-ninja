@@ -74,7 +74,7 @@ export class Game {
     const w = window.innerWidth, h = window.innerHeight
     this.renderer.setSize(w, h)
     this.bus.resize(w, h)
-    this.hand.resize(w / h, this.bus.camera.fov)
+    this.hand.resize(w / h, h, document.querySelector<HTMLElement>('.controls')!.offsetHeight)
 
   }
   private start() {

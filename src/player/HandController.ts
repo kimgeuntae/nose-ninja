@@ -1,9 +1,11 @@
 import * as THREE from 'three'
 import { material, oval, rod } from '../scene/geometry'
+import { foregroundLayout } from './ForegroundLayout'
 
 export class HandController {
   readonly scene = new THREE.Scene()
   readonly camera = new THREE.PerspectiveCamera(66, 1, 0.01, 5)
+  private rig = new THREE.Group()
   private hand = new THREE.Group()
   private amount = 0
   private phase = 0
@@ -45,8 +47,9 @@ export class HandController {
     noseGeometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3))
     noseGeometry.setIndex(indices)
     noseGeometry.computeVertexNormals()
-    this.scene.add(new THREE.Mesh(noseGeometry, material(skin, 0.82)))
-    this.scene.add(this.hand)
+    this.scene.add(this.rig)
+    this.rig.add(new THREE.Mesh(noseGeometry, material(skin, 0.82)))
+    this.rig.add(this.hand)
     oval(this.hand, skin, 0.095, -0.075, 0.015, 0.080, 0.105, 0.047)
     rod(this.hand, skin, [0.06, -0.02, 0.01], [0.015, 0.065, -0.005], 0.028)
     rod(this.hand, skin, [0.015, 0.065, -0.005], [-0.005, 0.11, -0.035], 0.025)
@@ -61,10 +64,14 @@ export class HandController {
     oval(this.hand, '#586d66', 0.15, -0.30, 0.02, 0.072, 0.08, 0.066)
     this.hand.position.z = -0.66
   }
-  resize(aspect: number, fov: number) {
+  resize(aspect: number, height: number, footerHeight: number) {
+    // Keep the foreground at a consistent screen position on every viewport.
     this.camera.aspect = aspect
-    this.camera.fov = fov
+    this.camera.fov = 66
     this.camera.updateProjectionMatrix()
+    const layout = foregroundLayout(aspect, height, footerHeight)
+    this.rig.scale.set(layout.scale, layout.scale, 1)
+    this.rig.position.y = layout.offsetY
   }
   update(dt: number, picking: boolean, urgent: boolean) {
     const target = picking ? 1 : 0

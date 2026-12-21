@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { box, mesh, oval, ring, rod } from './geometry'
+import { box, mesh, oval, ring, rod, roundedPlane } from './geometry'
 import { Passenger, type PassengerSpec } from '../passengers/Passenger'
 import { seatPlaces } from '../passengers/Seating'
 import { DetectionMarker } from './DetectionMarker'
@@ -80,7 +80,7 @@ export class BusScene {
   private mirrorSurface: THREE.Mesh
   private mirrorNormal = new THREE.Vector3()
   private mirrorMount = new THREE.Group()
-  private readonly mirrorPosition = new THREE.Vector3(0, 2.48, -6.80)
+  private readonly mirrorPosition = new THREE.Vector3(0, 2.48, -6.55)
   private detection: DetectionMarker
   constructor() {
     const s = this.scene
@@ -165,14 +165,14 @@ export class BusScene {
     this.mirrorNormal.copy(driverEye).sub(this.mirrorPosition).normalize()
       .add(EYE.clone().sub(this.mirrorPosition).normalize()).normalize()
     s.add(this.mirrorMount)
-    rod(this.mirrorMount, '#34453a', [0, 2.82, -6.80], [0, 2.60, -6.80], 0.032)
+    rod(this.mirrorMount, '#34453a', [0, 2.82, -6.55], [0, 2.60, -6.55], 0.032)
     const mirrorFace = new THREE.Group()
     mirrorFace.position.copy(this.mirrorPosition)
     mirrorFace.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), this.mirrorNormal)
     this.mirrorMount.add(mirrorFace)
-    box(mirrorFace, '#29382f', 0, 0, 0, 1.02, 0.34, 0.07)
-    this.mirrorSurface = mesh(mirrorFace, new THREE.PlaneGeometry(0.92, 0.29),
-      new THREE.MeshBasicMaterial({ color: '#a9c0ae' }), 0, 0, 0.04)
+    box(mirrorFace, '#29382f', 0, 0, 0, 1.10, 0.42, 0.075, 0.065)
+    this.mirrorSurface = mesh(mirrorFace, roundedPlane(0.98, 0.32, 0.045),
+      new THREE.MeshBasicMaterial({ color: '#a9c0ae' }), 0, 0, 0.052)
     this.detection = new DetectionMarker(s)
     const sign = document.createElement('canvas')
     sign.width = 512
@@ -187,7 +187,7 @@ export class BusScene {
     ctx.fillText('09  CITY LOOP', 256, 42)
     const signTexture = new THREE.CanvasTexture(sign)
     signTexture.colorSpace = THREE.SRGBColorSpace
-    mesh(s, new THREE.PlaneGeometry(1.42, 0.22), new THREE.MeshBasicMaterial({ map: signTexture }), 0.73, 2.53, -6.80)
+    mesh(s, new THREE.PlaneGeometry(0.92, 0.17), new THREE.MeshBasicMaterial({ map: signTexture }), 1.45, 2.56, -6.88)
     // Sliding door leaves open as passengers cross the front and rear thresholds.
     for (const [door, z] of [['front', -6.12], ['rear', 2.96]] as const) {
       for (const side of [-1, 1]) {
@@ -238,10 +238,10 @@ export class BusScene {
     const f = 1 - Math.exp(-dt * 5)
     const head = this.driver.head
     // The driver keeps facing the road. A small tilt and eye movement reach the mirror.
-    head.rotation.x += ((checkingMirror ? -0.18 : 0.10) - head.rotation.x) * f
+    head.rotation.x += ((checkingMirror ? -0.18 : 0.24) - head.rotation.x) * f
     head.rotation.y += ((checkingMirror ? -0.25 : 0) - head.rotation.y) * f
     if (checkingMirror) this.driver.aimEyesAt(this.mirrorPosition, 0.70, 0.48, f)
-    else this.driver.aimEyes(0, 0.08, 0.70, 0.48, f)
+    else this.driver.aimEyes(0, 0.14, 0.70, 0.48, f)
     const towardMirror = this.mirrorPosition.clone().sub(head.getWorldPosition(new THREE.Vector3()))
     return reflectedGazeHits(this.driver.gazeDirection(), towardMirror,
       this.mirrorNormal, EYE.clone().sub(this.mirrorPosition))

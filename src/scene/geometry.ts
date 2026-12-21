@@ -41,3 +41,23 @@ export function rod(parent: THREE.Object3D, color: string, a: number[], b: numbe
 export function ring(parent: THREE.Object3D, color: string, x: number, y: number, z: number, r: number, tube: number) {
   return mesh(parent, new THREE.TorusGeometry(r, tube, 10, 32), color, x, y, z)
 }
+
+export function roundedPlane(width: number, height: number, radius: number) {
+  const x = width / 2, y = height / 2, r = Math.min(radius, x, y)
+  const shape = new THREE.Shape()
+  shape.moveTo(-x + r, -y)
+  shape.lineTo(x - r, -y)
+  shape.quadraticCurveTo(x, -y, x, -y + r)
+  shape.lineTo(x, y - r)
+  shape.quadraticCurveTo(x, y, x - r, y)
+  shape.lineTo(-x + r, y)
+  shape.quadraticCurveTo(-x, y, -x, y - r)
+  shape.lineTo(-x, -y + r)
+  shape.quadraticCurveTo(-x, -y, -x + r, -y)
+  const geometry = new THREE.ShapeGeometry(shape, 12)
+  const position = geometry.getAttribute('position')
+  const uv = geometry.getAttribute('uv')
+  for (let i = 0; i < position.count; i++)
+    uv.setXY(i, (position.getX(i) + x) / width, (position.getY(i) + y) / height)
+  return geometry
+}

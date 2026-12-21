@@ -98,3 +98,14 @@ test('driver detects only a gaze reflected toward the player', async () => {
   assert.equal(reflectedGazeHits(player, incident, normal, player), false)
   assert.equal(reflectedGazeHits(incident, incident, normal, incident), false)
 })
+
+test('foreground remains above the controls across viewport sizes', async () => {
+  const { foregroundLayout } = await import('../src/player/ForegroundLayout.ts')
+  for (const [width, height, footer] of [[1920, 1080, 54], [1280, 720, 54], [390, 844, 54], [800, 500, 44]]) {
+    const layout = foregroundLayout(width / height, height, footer)
+    assert.ok(layout.top > -1 + 2 * footer / height)
+    const projectedTop = (-0.338 * layout.scale + layout.offsetY) / (0.72 * Math.tan(66 * Math.PI / 360))
+    assert.ok(Math.abs(projectedTop - layout.top) < 0.00001)
+    assert.ok(layout.scale > 0)
+  }
+})
