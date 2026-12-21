@@ -3,8 +3,8 @@ import { BusScene } from '../scene/BusScene'
 import { HandController } from '../player/HandController'
 import { PlayerController } from '../player/PlayerController'
 import { PassengerManager } from '../passengers/PassengerManager'
-import { EventSystem } from '../systems/EventSystem'
-import { PickingTimeSystem, SuspicionSystem, difficulty, readBest, saveBest, mergeBest } from '../systems/RunSystems'
+import { EventSystem, MirrorCheckSystem } from '../systems/EventSystem'
+import { PickingTimeSystem, caughtPicking, difficulty, readBest, saveBest, mergeBest } from '../systems/RunSystems'
 import { UI } from '../ui/UI'
 
 type State = 'start' | 'playing' | 'over'
@@ -38,7 +38,9 @@ export class Game {
   private input = new PlayerController()
   private passengers = new PassengerManager(this.bus)
   private timer = new PickingTimeSystem()
-  private suspicion = new SuspicionSystem()
+  private mirrorCheck = new MirrorCheckSystem()
+  private mirrorTarget = new THREE.WebGLRenderTarget(256, 74)
+  private mirrorClock = 1
   private events = new EventSystem()
   private sound = new Sound()
   private ui: UI
@@ -54,6 +56,8 @@ export class Game {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.7))
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     this.renderer.autoClear = false
+    this.mirrorTarget.texture.colorSpace = THREE.SRGBColorSpace
+    this.bus.setMirrorTexture(this.mirrorTarget.texture)
     this.ui.canvasHost.appendChild(this.renderer.domElement)
     this.renderer.domElement.setAttribute('aria-label', '고정된 시내버스 1인칭 게임 화면')
     this.input.attach(() => this.state === 'playing')
@@ -71,7 +75,8 @@ export class Game {
   }
   private start() {
     this.timer = new PickingTimeSystem()
-    this.suspicion = new SuspicionSystem()
+    this.mirrorCheck = new MirrorCheckSystem()
+    this.mirrorClock = 1
     this.events = new EventSystem()
     this.passengers.reset()
     this.input.reset()
@@ -81,16 +86,16 @@ export class Game {
     this.ui.playing()
     this.sound.ping(520)
   }
-  private finish() {
+  private finish(watcher: string | null, mirror: boolean) {
     this.state = 'over'
     this.input.reset()
     this.best = mergeBest(this.best, this.timer.stats)
     saveBest(this.best)
-    const reason = this.events.current?.id === 'mirror'
-      ? '버스 기사가 백미러로 모든 것을 목격했습니다.'
-      : this.events.current?.id === 'wake'
-        ? '방금 깨어난 승객이 당신을 발견했습니다.'
-        : '수상한 승객에게 들켰습니다. 그 승객은 모든 것을 알고 있었습니다.'
+    const reason = mirror
+      ? '버스 기사가 룸미러로 모든 것을 목격했습니다.'
+      : watcher === 'sleepy'
+        ? '방금 깨어난 승객에게 들켰습니다.'
+        : '승객이 코를 파는 모습을 목격했습니다!'
     this.ui.gameOver(this.timer.stats, this.best, reason)
     this.sound.ping(180, 0.4)
   }
@@ -100,27 +105,39 @@ export class Game {
     if (!document.hidden) {
       const picking = this.state === 'playing' && this.input.picking
       this.bus.updateEnvironment(dt)
-      this.bus.updateDriver(dt, this.state === 'playing' && this.events.current?.id === 'mirror')
+      this.bus.updateDriver(dt, this.state === 'playing' && this.mirrorCheck.active)
       this.hand.update(dt, picking, this.input.urgent)
       if (this.state === 'playing') {
         this.timer.update(dt, picking)
-        const d = difficulty(this.timer.stats.survival)
+        this.mirrorCheck.update(dt)
+        const d = difficulty(this.timer.stats.elapsed)
         this.events.update(dt, d.eventInterval)
         const eventId = this.events.current?.id
-        const watchers = this.passengers.update(dt, this.timer.stats.survival, d.capacity, d.speed, eventId)
-        const mirrorWatch = eventId === 'mirror' ? 0.8 : 0
+        const watcher = this.passengers.update(dt, this.timer.stats.elapsed, d.capacity, d.speed, eventId)
         if (picking && !this.wasPicking) this.sound.ping(430, 0.07)
         if (eventId && eventId !== this.lastEvent) this.sound.ping(620, 0.18)
         this.lastEvent = eventId ?? ''
-        if (this.suspicion.update(dt, picking, watchers + mirrorWatch)) this.finish()
+        if (caughtPicking(picking, watcher !== null, this.mirrorCheck.watching)) {
+          this.finish(watcher, this.mirrorCheck.watching)
+        }
         this.wasPicking = picking
         this.uiClock += dt
         if (this.uiClock >= 0.08 && this.state === 'playing') {
-          this.ui.update(this.timer.stats, this.suspicion.value, picking, this.events.current)
+          this.ui.update(this.timer.stats, picking, this.events.current, this.mirrorCheck.active)
           this.uiClock = 0
         }
       } else if (this.state === 'start') {
         this.passengers.update(dt, 0, 5, 1)
+      }
+      this.mirrorClock += dt
+      if (this.mirrorClock >= (this.mirrorCheck.active ? 0.2 : 0.75)) {
+        this.mirrorClock = 0
+        this.bus.prepareMirror(picking)
+        this.renderer.setRenderTarget(this.mirrorTarget)
+        this.renderer.clear()
+        this.renderer.render(this.bus.scene, this.bus.mirrorCamera)
+        this.renderer.setRenderTarget(null)
+        this.bus.endMirror()
       }
       this.renderer.clear()
       this.renderer.render(this.bus.scene, this.bus.camera)

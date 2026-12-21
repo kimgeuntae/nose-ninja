@@ -3,7 +3,6 @@ const events: BusEvent[] = [
   { id: 'selfie', label: '셀카 촬영', message: '셀카 촬영 중! 승객들의 시선이 잠시 분산됩니다.', duration: 7, distraction: true },
   { id: 'wake', label: '깜짝 기상', message: '졸던 승객이 깨어났습니다. 조심하세요!', duration: 6, distraction: false },
   { id: 'brake', label: '급정거', message: '버스가 급정거합니다. 승객들이 균형을 잡고 있습니다.', duration: 5, distraction: true },
-  { id: 'mirror', label: '백미러 확인', message: '기사님이 백미러를 확인합니다!', duration: 6, distraction: false },
 ]
 export class EventSystem {
   current: BusEvent | null = null
@@ -19,6 +18,27 @@ export class EventSystem {
       if (this.wait <= 0) {
         this.current = events[this.index++ % events.length]
         this.remaining = this.current.duration
+      }
+    }
+  }
+}
+
+export class MirrorCheckSystem {
+  private untilCheck = 9
+  private checkingFor = 0
+  private elapsedCheck = 0
+  get active() { return this.checkingFor > 0 }
+  get watching() { return this.active && this.elapsedCheck >= 0.3 }
+  update(dt: number) {
+    if (this.active) {
+      this.checkingFor = Math.max(0, this.checkingFor - dt)
+      this.elapsedCheck += dt
+      if (!this.active) this.untilCheck = 14 + Math.random() * 8
+    } else {
+      this.untilCheck -= dt
+      if (this.untilCheck <= 0) {
+        this.checkingFor = 2.8
+        this.elapsedCheck = 0
       }
     }
   }

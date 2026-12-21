@@ -1,49 +1,28 @@
-export interface BestRecords { picking: number; longest: number; survival: number }
-export interface RunStats {
-  picking: number
-  survival: number
-  sessions: number
-  longest: number
-  current: number
-}
-export const emptyBest = (): BestRecords => ({ picking: 0, longest: 0, survival: 0 })
+export interface BestRecords { picking: number }
+export interface RunStats { picking: number; elapsed: number }
 
 export class PickingTimeSystem {
-  stats: RunStats = { picking: 0, survival: 0, sessions: 0, longest: 0, current: 0 }
-  private wasPicking = false
+  stats: RunStats = { picking: 0, elapsed: 0 }
   update(dt: number, picking: boolean) {
-    const s = this.stats
-    s.survival += dt
-    if (picking) {
-      if (!this.wasPicking) s.sessions++
-      s.picking += dt
-      s.current += dt
-      s.longest = Math.max(s.longest, s.current)
-    } else s.current = 0
-    this.wasPicking = picking
-  }
-}
-export class SuspicionSystem {
-  value = 0
-  update(dt: number, picking: boolean, watchers: number) {
-    const rate = picking && watchers > 0 ? 12 * watchers ** 1.32 : picking ? -2 : -17
-    this.value = Math.max(0, Math.min(100, this.value + rate * dt))
-    return this.value >= 100
+    this.stats.elapsed += dt
+    if (picking) this.stats.picking += dt
   }
 }
 export function difficulty(seconds: number) {
   const stage = Math.min(5, Math.floor(seconds / 60))
   return { stage, speed: 1 + stage * 0.18, capacity: Math.min(10, 5 + stage), eventInterval: Math.max(9, 28 - stage * 3) }
 }
+export function caughtPicking(picking: boolean, passengerWatching: boolean, mirrorWatching: boolean) {
+  return picking && (passengerWatching || mirrorWatching)
+}
 export function mergeBest(previous: BestRecords, run: RunStats): BestRecords {
-  return { picking: Math.max(previous.picking, run.picking), longest: Math.max(previous.longest, run.longest), survival: Math.max(previous.survival, run.survival) }
+  return { picking: Math.max(previous.picking, run.picking) }
 }
 export function readBest(): BestRecords {
   try {
     const data = JSON.parse(localStorage.getItem('nose-ninja-best-v1') || '{}')
-    const valid = (n: unknown) => typeof n === 'number' && Number.isFinite(n) && n >= 0 ? n : 0
-    return { picking: valid(data.picking), longest: valid(data.longest), survival: valid(data.survival) }
-  } catch { return emptyBest() }
+    return { picking: typeof data.picking === 'number' && Number.isFinite(data.picking) && data.picking >= 0 ? data.picking : 0 }
+  } catch { return { picking: 0 } }
 }
 export function saveBest(best: BestRecords) {
   try { localStorage.setItem('nose-ninja-best-v1', JSON.stringify(best)) } catch { /* Storage may be unavailable. */ }

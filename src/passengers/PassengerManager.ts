@@ -59,7 +59,7 @@ export class PassengerManager {
       if (rider) rider.exit = { from: rider.passenger.root.position.clone(), elapsed: 0 }
       this.nextExit = time + 45
     }
-    let watchers = 0
+    let watcher: string | null = null
     for (const r of [...this.riders]) {
       const p = r.passenger
       if (r.arrival || r.exit) {
@@ -84,10 +84,10 @@ export class PassengerManager {
         }
       } else {
         p.root.rotation.y = p.spec.yaw
-        watchers += r.ai.update(dt, speed, eventId === 'selfie' || eventId === 'brake', time, eventId)
+        if (r.ai.update(dt, speed, eventId === 'selfie' || eventId === 'brake', time, eventId)) watcher = p.spec.persona
         p.body.rotation.z = eventId === 'brake' ? 0.13 : 0
       }
     }
-    return watchers
+    return watcher
   }
 }

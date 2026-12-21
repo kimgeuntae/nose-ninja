@@ -15,13 +15,14 @@ export class HandController {
     // Camera-space geometry stays fixed to the player's eye line.
     const skin = '#d59370'
     const nose = new THREE.Group()
-    nose.position.set(0, -0.39, -0.64)
+    nose.position.set(0, -0.35, -0.70)
+    nose.scale.setScalar(0.75)
     this.scene.add(nose)
-    oval(nose, skin, 0, 0.015, 0, 0.080, 0.125, 0.07)
-    oval(nose, skin, 0, -0.038, 0.025, 0.095, 0.058, 0.082)
+    oval(nose, skin, 0, 0.015, 0, 0.067, 0.105, 0.065)
+    oval(nose, skin, 0, -0.038, 0.025, 0.090, 0.052, 0.078)
     for (const side of [-1, 1]) {
       oval(nose, skin, side * 0.075, -0.045, 0.005, 0.045, 0.04, 0.05)
-      oval(nose, '#754c40', side * 0.053, -0.067, 0.042, 0.024, 0.012, 0.027)
+      oval(nose, '#694334', side * 0.053, -0.059, 0.091, 0.024, 0.013, 0.020)
     }
     this.scene.add(this.hand)
     oval(this.hand, skin, 0.095, -0.075, 0.015, 0.080, 0.105, 0.047)
@@ -49,7 +50,11 @@ export class HandController {
     this.amount += (target - this.amount) * Math.min(1, dt * speed)
     this.phase += dt * 9
     const a = this.amount
-    this.hand.position.set(0.27 * (1 - a) + 0.018 * Math.sin(this.phase) * a, -0.73 * (1 - a) - 0.49 * a + 0.009 * Math.sin(this.phase) * a, -0.57)
-    this.hand.rotation.z = 0.28 * (1 - a) + 0.08 * Math.sin(this.phase) * a
+    // The fingertip reaches the right nostril, then makes short circular strokes.
+    const strokeX = Math.sin(this.phase) * 0.009 * a
+    const strokeY = Math.cos(this.phase) * 0.007 * a
+    this.hand.position.set(0.29 * (1 - a) + 0.085 * a + strokeX,
+      -0.80 * (1 - a) - 0.435 * a + strokeY, -0.52)
+    this.hand.rotation.z = 0.28 * (1 - a) + (0.25 + 0.07 * Math.sin(this.phase)) * a
   }
 }

@@ -19,7 +19,6 @@ export class UI {
       <main class="game-shell">
         <div class="world" id="world"></div>
         <div class="atmosphere" aria-hidden="true"></div>
-        <div class="danger-wash" aria-hidden="true"></div>
         <header class="topbar">
           <div class="brand"><span class="brand-icon">${emblem}</span><span>TRANSIT <b>ARCADE</b></span></div>
           <div class="route"><span class="route-num">09</span><span>CITY BUS <i></i> NIGHT SHIFT</span></div>
@@ -36,10 +35,6 @@ export class UI {
         <section class="hud" hidden>
           <div class="hud-stats">
             <div class="stat main-stat"><span class="label">TOTAL PICKING TIME</span><strong id="pick-time">00:00.0</strong></div>
-            <div class="stat"><span class="label">SURVIVAL</span><strong id="survive-time">00:00.0</strong></div>
-          </div>
-          <div class="suspicion"><div class="gauge-heading"><span class="label">SUSPICION</span><b id="susp-value">0%</b></div>
-            <div class="track"><div id="gauge-fill"></div></div><div id="risk-label">안전</div>
           </div>
           <div class="event-pill"><span class="dot"></span><span id="event-text">평온한 주행</span></div>
           <div class="pick-status" id="pick-status">손 내림 · READY</div>
@@ -49,11 +44,6 @@ export class UI {
           <h2>NOSE NINJA<br><span>GAME OVER</span></h2>
           <p id="reason"></p>
           <div class="result-main"><span class="label">TOTAL NOSE PICKING TIME</span><strong id="result-pick"></strong></div>
-          <div class="result-grid">
-            <div><span class="label">생존 시간</span><b id="result-survive"></b></div>
-            <div><span class="label">코 파기 횟수</span><b id="result-sessions"></b></div>
-            <div><span class="label">최장 연속</span><b id="result-longest"></b></div>
-          </div>
           <div class="best-over"></div>
           <button class="primary retry" type="button"><span>RETRY</span><span class="arrow">↗</span></button>
         </section>
@@ -87,27 +77,16 @@ export class UI {
     this.root.querySelector('.best-start')!.textContent = best.picking ? `PERSONAL BEST  ·  ${formatTime(best.picking)}` : 'PERSONAL BEST  ·  첫 기록에 도전하세요'
   }
   playing() { this.startPanel.hidden = true; this.overPanel.hidden = true; this.hud.hidden = false }
-  update(stats: RunStats, suspicion: number, picking: boolean, event: BusEvent | null) {
+  update(stats: RunStats, picking: boolean, event: BusEvent | null, mirrorChecking: boolean) {
     this.set('#pick-time', formatTime(stats.picking))
-    this.set('#survive-time', formatTime(stats.survival))
-    this.set('#susp-value', Math.floor(suspicion) + '%')
-    this.set('#risk-label', suspicion >= 85 ? '발각 직전' : suspicion >= 60 ? '위험' : suspicion >= 30 ? '주의' : '안전')
-    this.set('#event-text', event?.label ?? '평온한 주행')
+    this.set('#event-text', mirrorChecking ? '기사 룸미러 확인 중' : event?.label ?? '평온한 주행')
     this.set('#pick-status', picking ? '● 코 파는 중' : '손 내림 · READY')
-    const fill = this.root.querySelector<HTMLElement>('#gauge-fill')!
-    fill.style.width = suspicion + '%'
-    this.root.querySelector<HTMLElement>('.game-shell')!.style.setProperty('--danger', String(Math.max(0, (suspicion - 50) / 50)))
-    this.hud.dataset.risk = suspicion >= 60 ? 'high' : 'low'
   }
   gameOver(stats: RunStats, best: BestRecords, reason: string) {
     this.hud.hidden = true
     this.overPanel.hidden = false
-    this.root.querySelector<HTMLElement>('.game-shell')!.style.setProperty('--danger', '0')
     this.set('#reason', reason)
     this.set('#result-pick', formatTime(stats.picking))
-    this.set('#result-survive', formatTime(stats.survival))
-    this.set('#result-sessions', String(stats.sessions))
-    this.set('#result-longest', formatTime(stats.longest))
-    this.root.querySelector('.best-over')!.textContent = `PERSONAL BEST · 누적 ${formatTime(best.picking)} / 연속 ${formatTime(best.longest)} / 생존 ${formatTime(best.survival)}`
+    this.root.querySelector('.best-over')!.textContent = `PERSONAL BEST · ${formatTime(best.picking)}`
   }
 }

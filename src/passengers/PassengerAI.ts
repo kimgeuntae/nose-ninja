@@ -14,7 +14,6 @@ function wrap(a: number) { return Math.atan2(Math.sin(a), Math.cos(a)) }
 export class PassengerAI {
   state: GazeState
   private remaining: number
-  private focus = 0
   private phase = Math.random() * 6
   private passenger: Passenger
   constructor(passenger: Passenger) {
@@ -57,8 +56,6 @@ export class PassengerAI {
     const toEye = EYE.clone().sub(pos)
     const distance = toEye.length()
     const inCone = forward.dot(toEye.normalize()) > Math.cos(0.54)
-    const watching = inCone && distance < 12 && (this.state === 'LookingAtPlayer' || this.state === 'Suspicious')
-    this.focus = watching ? this.focus + dt : 0
-    return watching && this.focus > 0.32 ? Math.max(0.35, 1 - distance / 18) : 0
+    return inCone && distance < 12 && (this.state === 'LookingAtPlayer' || this.state === 'Suspicious')
   }
 }

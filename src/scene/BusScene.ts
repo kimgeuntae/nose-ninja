@@ -71,6 +71,9 @@ export class BusScene {
   readonly passengers: Passenger[] = []
   private city: THREE.CanvasTexture
   private driver: Passenger
+  private mirror: THREE.Mesh
+  private mirrorPlayer = new THREE.Group()
+  readonly mirrorCamera = new THREE.PerspectiveCamera(19, 0.40 / 0.115, 0.08, 30)
   constructor() {
     const s = this.scene
     s.background = new THREE.Color('#b8c6ad')
@@ -133,7 +136,20 @@ export class BusScene {
     // Rear-view mirror and destination display.
     rod(s, '#45564b', [-1.05, 2.72, -6.75], [-1.05, 2.40, -6.55], 0.028)
     box(s, '#304239', -1.05, 2.37, -6.50, 0.48, 0.17, 0.075, 0.05)
-    box(s, '#a9c0ae', -1.05, 2.37, -6.455, 0.40, 0.115, 0.015, 0.03)
+    this.mirror = mesh(s, new THREE.PlaneGeometry(0.40, 0.115),
+      new THREE.MeshBasicMaterial({ color: '#a9c0ae', side: THREE.DoubleSide }), -1.05, 2.37, -6.435)
+    this.mirrorCamera.position.set(-1.05, 2.37, -6.42)
+    this.mirrorCamera.lookAt(EYE)
+    // A player model is visible only in the driver's mirror.
+    s.add(this.mirrorPlayer)
+    this.mirrorPlayer.position.copy(EYE)
+    oval(this.mirrorPlayer, '#d59370', 0, 0, -0.02, 0.17, 0.21, 0.16)
+    oval(this.mirrorPlayer, '#392d27', 0, 0.15, 0.015, 0.18, 0.09, 0.17)
+    oval(this.mirrorPlayer, '#586d66', 0, -0.40, 0.01, 0.25, 0.25, 0.15)
+    oval(this.mirrorPlayer, '#d59370', 0, -0.045, -0.17, 0.055, 0.065, 0.065)
+    oval(this.mirrorPlayer, '#d59370', 0.09, -0.13, -0.19, 0.06, 0.09, 0.045)
+    rod(this.mirrorPlayer, '#d59370', [0.07, -0.12, -0.20], [0.035, -0.06, -0.22], 0.025)
+    this.mirrorPlayer.visible = false
     const sign = document.createElement('canvas')
     sign.width = 512
     sign.height = 80
@@ -168,9 +184,25 @@ export class BusScene {
     this.scene.add(p.root)
     return p
   }
+  setMirrorTexture(texture: THREE.Texture) {
+    const material = this.mirror.material as THREE.MeshBasicMaterial
+    material.color.set('#ffffff')
+    material.map = texture
+    material.needsUpdate = true
+  }
+  prepareMirror(picking: boolean) {
+    this.mirror.visible = false
+    this.mirrorPlayer.visible = true
+    this.mirrorPlayer.children.slice(-2).forEach(child => { child.visible = picking })
+  }
+  endMirror() {
+    this.mirror.visible = true
+    this.mirrorPlayer.visible = false
+  }
   updateDriver(dt: number, checkingMirror: boolean) {
-    const target = checkingMirror ? 1.65 : 0
-    this.driver.head.rotation.y += (target - this.driver.head.rotation.y) * (1 - Math.exp(-dt * 3))
+    const f = 1 - Math.exp(-dt * 5)
+    this.driver.head.rotation.x += ((checkingMirror ? -0.32 : 0) - this.driver.head.rotation.x) * f
+    this.driver.head.rotation.y += ((checkingMirror ? -0.18 : 0) - this.driver.head.rotation.y) * f
   }
   updateEnvironment(dt: number) {
     this.city.offset.x = (this.city.offset.x + dt * 0.012) % 1
