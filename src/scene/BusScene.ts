@@ -119,10 +119,8 @@ export class BusScene {
       }
       rod(s, rail, [side * 0.91, 2.52, -6.7], [side * 0.91, 2.52, 5.7], 0.042)
       for (const z of [-5.6, -2.0, 1.7, 5.1]) {
-        // Keep full-height uprights against the walls, away from passenger faces.
-        rod(s, rail, [side * 2.12, 0.06, z], [side * 2.12, 2.75, z], 0.033)
-        oval(s, '#a48342', side * 2.12, 0.07, z, 0.09, 0.035, 0.09)
-        rod(s, rail, [side * 0.91, 2.52, z], [side * 0.91, 2.77, z], 0.03)
+        rod(s, rail, [side * 0.92, 0.06, z], [side * 0.92, 2.75, z], 0.033)
+        oval(s, '#a48342', side * 0.92, 0.07, z, 0.09, 0.035, 0.09)
       }
       for (let z = -5.8; z < 5; z += 1.15) {
         rod(s, '#4d5545', [side * 0.91, 2.51, z], [side * 0.91, 2.31, z], 0.018)
@@ -160,12 +158,15 @@ export class BusScene {
     this.mirrorNormal.copy(driverEye).sub(this.mirrorPosition).normalize()
       .add(EYE.clone().sub(this.mirrorPosition).normalize()).normalize()
     s.add(this.mirrorMount)
-    box(this.mirrorMount, '#34453a', 0, 2.80, -6.55, 0.30, 0.07, 0.22)
-    rod(this.mirrorMount, '#34453a', [0, 2.79, -6.55], [0, 2.62, -6.55], 0.035)
+    // Enlarge the display near the ceiling for a readable view of the driver.
+    // The driver's gaze still uses the forward mirror position above.
+    const displayPosition = new THREE.Vector3(0, 2.48, 1.1)
+    box(this.mirrorMount, '#34453a', 0, 2.80, 1.1, 0.30, 0.07, 0.22)
+    rod(this.mirrorMount, '#34453a', [0, 2.79, 1.1], [0, 2.67, 1.1], 0.035)
     const mirrorFace = new THREE.Group()
-    mirrorFace.position.copy(this.mirrorPosition)
-    mirrorFace.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), this.mirrorNormal)
-    mirrorFace.scale.set(1.55, 1.35, 1)
+    mirrorFace.position.copy(displayPosition)
+    mirrorFace.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), EYE.clone().sub(displayPosition).normalize())
+    mirrorFace.scale.set(2.0, 1.55, 1)
     this.mirrorMount.add(mirrorFace)
     box(mirrorFace, '#29382f', 0, 0, 0, 1.10, 0.42, 0.075, 0.065)
     this.mirrorSurface = mesh(mirrorFace, roundedPlane(0.98, 0.32, 0.045),
