@@ -14,6 +14,7 @@ interface Rider {
   path: THREE.Vector3[]
   pose: number
   leaving: boolean
+  stepDistance: number
 }
 const point = (x: number, z: number) => new THREE.Vector3(x, 0, z)
 function turn(current: number, target: number, dt: number) {
@@ -25,7 +26,7 @@ export class PassengerManager {
   private riders: Rider[] = []
   private nextArrival = 8
   private nextExit = 40
-  constructor(private bus: BusScene) { this.reset() }
+  constructor(private bus: BusScene, private onStep?: (x: number, z: number) => void) { this.reset() }
   reset() {
     for (const p of this.bus.passengers) this.bus.scene.remove(p.root)
     this.bus.passengers.length = 0
@@ -37,7 +38,7 @@ export class PassengerManager {
     const passenger = this.bus.addPassenger(spec)
     const rider: Rider = {
       passenger, ai: new PassengerAI(passenger), place, motion: alreadyAboard ? 'stationary' : 'walking',
-      path: [], pose: alreadyAboard && place.pose === 'seated' ? 1 : 0, leaving: false,
+      path: [], pose: alreadyAboard && place.pose === 'seated' ? 1 : 0, leaving: false, stepDistance: 0,
     }
     if (!alreadyAboard) {
       const doorZ = -6.12
@@ -123,6 +124,11 @@ export class PassengerManager {
           }
         } else {
           p.root.position.addScaledVector(delta, step / distance)
+          r.stepDistance += step
+          if (r.stepDistance >= 0.48) {
+            r.stepDistance %= 0.48
+            this.onStep?.(p.root.position.x, p.root.position.z)
+          }
           p.root.rotation.y = turn(p.root.rotation.y, Math.atan2(delta.x, delta.z), dt)
         }
         p.setPose(0, time * 9)

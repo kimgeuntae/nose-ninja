@@ -7,43 +7,22 @@ import { PassengerManager } from '../passengers/PassengerManager'
 import { EventSystem, MirrorCheckSystem } from '../systems/EventSystem'
 import { PickingTimeSystem, caughtPicking, difficulty, readBest, saveBest, mergeBest } from '../systems/RunSystems'
 import { UI } from '../ui/UI'
+import { BusAudio } from '../audio/BusAudio'
 
 type State = 'start' | 'playing' | 'over'
-
-class Sound {
-  private context?: AudioContext
-  enabled = false
-  ping(frequency: number, duration = 0.12) {
-    if (!this.enabled) return
-    try {
-      this.context ??= new AudioContext()
-      if (this.context.state === 'suspended') void this.context.resume()
-      const t = this.context.currentTime
-      const osc = this.context.createOscillator()
-      const gain = this.context.createGain()
-      osc.type = 'sine'
-      osc.frequency.setValueAtTime(frequency, t)
-      gain.gain.setValueAtTime(0.045, t)
-      gain.gain.exponentialRampToValueAtTime(0.001, t + duration)
-      osc.connect(gain).connect(this.context.destination)
-      osc.start(t)
-      osc.stop(t + duration)
-    } catch { /* Audio is optional. */ }
-  }
-}
 
 export class Game {
   private state: State = 'start'
   private bus = new BusScene()
   private hand = new HandController()
   private input = new PlayerController()
-  private passengers = new PassengerManager(this.bus)
+  private sound = new BusAudio()
+  private passengers = new PassengerManager(this.bus, (x, z) => this.sound.step(x, z))
   private timer = new PickingTimeSystem()
   private mirrorCheck = new MirrorCheckSystem()
   private mirrorTarget = new THREE.WebGLRenderTarget(384, 120)
   private mirrorClock = 1
   private events = new EventSystem()
-  private sound = new Sound()
   private ui: UI
   private renderer: THREE.WebGLRenderer
   private best = readBest()
@@ -52,7 +31,7 @@ export class Game {
   private lastEvent = ''
   private uiClock = 0
   constructor(root: HTMLElement) {
-    this.ui = new UI(root, () => this.start(), on => { this.sound.enabled = on; this.sound.ping(660) })
+    this.ui = new UI(root, () => this.start(), on => { this.sound.setEnabled(on); if (on) this.sound.ping(660) })
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.7))
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
@@ -65,7 +44,7 @@ export class Game {
     this.renderer.domElement.setAttribute('aria-label', '고정된 시내버스 1인칭 게임 화면')
     this.input.attach(() => this.state === 'playing')
     window.addEventListener('resize', () => this.resize())
-    document.addEventListener('visibilitychange', () => { this.last = 0; this.input.reset() })
+    document.addEventListener('visibilitychange', () => { this.last = 0; this.input.reset(); this.sound.setPaused(document.hidden) })
     this.resize()
     this.ui.showStart(this.best)
     requestAnimationFrame(t => this.frame(t))
@@ -123,7 +102,10 @@ export class Game {
         const eventId = this.events.current?.id
         const watcher = this.passengers.update(dt, this.timer.stats.elapsed, d.capacity, this.timer.stats.picking, eventId)
         if (picking && !this.wasPicking) this.sound.ping(430, 0.07)
-        if (eventId && eventId !== this.lastEvent) this.sound.ping(620, 0.18)
+        if (eventId && eventId !== this.lastEvent) {
+          if (eventId === 'brake') this.sound.brake()
+          else this.sound.ping(620, 0.18)
+        }
         this.lastEvent = eventId ?? ''
         if (caughtPicking(picking, watcher !== null, driverWatching)) {
           this.finish(watcher, watcher === null && driverWatching)
@@ -138,7 +120,9 @@ export class Game {
         this.bus.updateDriver(dt, false)
         if (this.state === 'start') this.passengers.update(dt, 0, 5, 0)
       }
-      this.bus.updateDoors(dt, this.passengers.doors)
+      const doors = this.passengers.doors
+      this.bus.updateDoors(dt, doors)
+      this.sound.update(dt, picking, doors, this.state === 'playing')
       this.mirrorClock += dt
       if (this.mirrorClock >= (this.mirrorCheck.active ? 0.06 : 0.4)) {
         this.mirrorClock = 0
