@@ -214,3 +214,24 @@ test('sleep ends naturally or on waking and standing passengers stay awake', asy
   assert.equal(sleep.update(0, false, false), false)
   assert.equal(sleep.update(1000, false, false), false)
 })
+
+test('all saved scores remain available beyond 100 entries', async () => {
+  const { submitScore, getRanking } = await import('../src/leaderboard/Leaderboard.ts')
+  const original = globalThis.localStorage
+  const storage = new Map()
+  globalThis.localStorage = {
+    getItem: key => storage.get(key) ?? null,
+    setItem: (key, value) => storage.set(key, value),
+  }
+  try {
+    for (let i = 0; i < 125; i++)
+      await submitScore({ id: String(i), name: 'N' + i, city: '서울', picking: i })
+    const ranking = await getRanking()
+    assert.equal(ranking.entries.length, 125)
+    assert.equal(ranking.entries[0].picking, 124)
+    assert.equal((await getRanking('서울')).entries.length, 125)
+  } finally {
+    if (original === undefined) delete globalThis.localStorage
+    else globalThis.localStorage = original
+  }
+})

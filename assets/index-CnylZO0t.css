@@ -154,3 +154,8 @@ kbd { font: 700 10px/1.2 inherit; font-family: inherit; font-size: 10px; font-we
 .ranking-status { margin-top: 12px }
 .ranking-list { padding-left: 0; list-style: none; font-size: 13px }
 .ranking-list li { border-bottom: 1px solid #71806755; padding: 8px 0 }
+.result-ranking { width: 100%; margin-bottom: 10px }
+.ranking-pages { display: flex; align-items: center; justify-content: space-between; gap: 8px }
+.rank-page { font-size: 12px; color: #c5cdb8 }
+.ranking-pages button:disabled { opacity: .45; cursor: default }
+.ranking-list li.own-rank { color: var(--lime); font-weight: 750 }

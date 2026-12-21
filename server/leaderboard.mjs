@@ -12,7 +12,7 @@ function ranking(id, city) {
   const all = sorted()
   const inCity = city ? all.filter(s => s.city.toLocaleLowerCase() === city.toLocaleLowerCase()) : all
   const rank = all.findIndex(s => s.id === id), cityRank = inCity.findIndex(s => s.id === id)
-  return { entries: inCity.slice(0, 100), rank: rank < 0 ? undefined : rank + 1, cityRank: cityRank < 0 ? undefined : cityRank + 1 }
+  return { entries: inCity, rank: rank < 0 ? undefined : rank + 1, cityRank: cityRank < 0 ? undefined : cityRank + 1 }
 }
 const server = createServer(async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*')

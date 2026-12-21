@@ -55,12 +55,14 @@ export class UI {
             <div class="score-actions"><button class="locate secondary" type="button">GPS로 도시 찾기</button><button class="secondary" type="submit">기록 등록</button></div>
             <small id="score-status" role="status"></small>
           </form>
+          <button class="result-ranking secondary" type="button">전체 랭킹 보기</button>
           <button class="primary retry" type="button"><span>RETRY</span><span class="arrow">↗</span></button>
         </section>
         <dialog class="ranking-dialog">
           <h2>RANKING</h2>
           <div class="score-actions"><button class="all-ranks secondary" type="button">전체</button><button class="city-ranks secondary" type="button">내 도시</button><button class="close-ranking secondary" type="button">닫기</button></div>
           <p class="ranking-status" role="status"></p><ol class="ranking-list"></ol>
+          <div class="ranking-pages"><button class="rank-prev secondary" type="button">이전</button><span class="rank-page"></span><button class="rank-next secondary" type="button">다음</button></div>
         </dialog>
         <footer class="controls">
           <span class="controls-title">CONTROLS</span>

@@ -26,12 +26,14 @@ function localRanking(scores: Score[], id?: string, city?: string): Ranking {
   const cityScores = city ? sorted.filter(s => s.city.toLocaleLowerCase() === city.toLocaleLowerCase()) : sorted
   const rank = sorted.findIndex(s => s.id === id)
   const cityRank = cityScores.findIndex(s => s.id === id)
-  return { entries: cityScores.slice(0, 100), rank: rank < 0 ? undefined : rank + 1,
+  return { entries: cityScores, rank: rank < 0 ? undefined : rank + 1,
     cityRank: cityRank < 0 ? undefined : cityRank + 1, shared: false }
 }
 export async function submitScore(score: Score): Promise<Ranking> {
   const scores = [...readScores().filter(s => s.id !== score.id), score]
-  try { localStorage.setItem(key, JSON.stringify(sortScores(scores).slice(0, 100))) } catch { /* Storage is optional. */ }
+  try { localStorage.setItem(key, JSON.stringify(sortScores(scores))) } catch {
+    if (!endpoint) throw new Error('이 기기에 기록을 저장하지 못했습니다.')
+  }
   if (endpoint) {
     const response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(score) })
     if (!response.ok) throw new Error('공용 랭킹 저장에 실패했습니다. 다시 시도해 주세요.')
