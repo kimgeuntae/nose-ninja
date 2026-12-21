@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { box, mesh, oval, ring, rod } from './geometry'
 import { Passenger, type PassengerSpec } from '../passengers/Passenger'
+import { seatPlaces } from '../passengers/Seating'
 
 export const EYE = new THREE.Vector3(0, 1.63, 4.8)
 const rail = '#d8a64b', frame = '#3d554d', trim = '#768b79'
@@ -61,8 +62,8 @@ export const initialSpecs: PassengerSpec[] = [
   { x: -1.48, z: 1.2, yaw: 1.05, persona: 'phone', pose: 'seated', skin: '#b97854', coat: '#a35a42', hair: '#302824', style: 1 },
   { x: 1.48, z: -0.25, yaw: -1.10, persona: 'window', pose: 'seated', skin: '#e1a47c', coat: '#526b88', hair: '#48352a', style: 2 },
   { x: -1.48, z: -3.2, yaw: 0.85, persona: 'sleepy', pose: 'seated', skin: '#dca17b', coat: '#c1974d', hair: '#c1b3a1', style: 2 },
-  { x: 0.64, z: -2.6, yaw: -0.45, persona: 'observer', pose: 'standing', skin: '#986044', coat: '#7d5968', hair: '#302725', style: 0 },
-  { x: -0.65, z: -5.05, yaw: 0.35, persona: 'skeptic', pose: 'standing', skin: '#d39469', coat: '#47766c', hair: '#37302a', style: 1 },
+  { x: 1.48, z: -3.2, yaw: -1.1, persona: 'observer', pose: 'seated', skin: '#986044', coat: '#7d5968', hair: '#302725', style: 0 },
+  { x: -1.48, z: -1.7, yaw: 1.05, persona: 'skeptic', pose: 'seated', skin: '#d39469', coat: '#47766c', hair: '#37302a', style: 1 },
 ]
 
 export class BusScene {
@@ -171,12 +172,7 @@ export class BusScene {
       box(s, rail, 2.08, 1.18, z - 0.08, 0.07, 0.38, 0.035)
       box(s, rail, 2.08, 1.18, z + 0.08, 0.07, 0.38, 0.035)
     }
-    // Side-facing seats keep faces and the aisle visible from the fixed seat.
-    for (const side of [-1, 1]) {
-      for (const z of [3.05, 1.2, -0.25, -1.7, -3.2, -4.65]) {
-        seat(s, side * 1.72, z, side === -1 ? 1.05 : -1.05)
-      }
-    }
+    for (const place of seatPlaces) seat(s, Math.sign(place.x) * 1.72, place.z, place.yaw)
   }
   addPassenger(spec: PassengerSpec) {
     const p = new Passenger(spec)

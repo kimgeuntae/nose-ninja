@@ -14,46 +14,66 @@ export interface PassengerSpec {
   hair: string
   style: number
 }
+
+function jointLimb(parent: THREE.Object3D, color: string, radius: number) {
+  const limb = mesh(parent, new THREE.CylinderGeometry(radius, radius, 1, 12), color, 0, 0, 0)
+  return (a: THREE.Vector3, b: THREE.Vector3) => {
+    const delta = b.clone().sub(a)
+    const length = delta.length()
+    limb.position.copy(a).addScaledVector(delta, 0.5)
+    limb.scale.y = length
+    limb.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.normalize())
+  }
+}
+
 export class Passenger {
   readonly root = new THREE.Group()
   readonly head = new THREE.Group()
   readonly spec: PassengerSpec
-  readonly phone: THREE.Group = new THREE.Group()
+  readonly phone = new THREE.Group()
   readonly body = new THREE.Group()
-  readonly target = new THREE.Vector3()
+  private upper = new THREE.Group()
+  private torso: THREE.Mesh
+  private hips: THREE.Mesh
+  private raisedArm = new THREE.Group()
+  private rightArm = new THREE.Group()
+  private legs: { thigh: ReturnType<typeof jointLimb>; shin: ReturnType<typeof jointLimb>; foot: THREE.Mesh }[] = []
+
   constructor(spec: PassengerSpec) {
     this.spec = spec
-    const { skin, coat, hair, pose, style } = spec
+    const { skin, coat, hair, style } = spec
     this.root.position.set(spec.x, 0, spec.z)
     this.root.rotation.y = spec.yaw
     this.root.add(this.body)
-    const seated = pose === 'seated'
-    const shoulder = seated ? 1.13 : 1.48
-    const hip = seated ? 0.72 : 0.91
-    const headY = shoulder + 0.31
+    this.body.add(this.upper)
     const trousers = ['#303d50', '#383842', '#354944'][style % 3]
-    oval(this.body, coat, 0, (shoulder + hip) / 2, 0, 0.26, (shoulder - hip) / 2 + 0.14, 0.17)
-    oval(this.body, trousers, 0, hip, 0, 0.23, 0.14, 0.17)
-    rod(this.body, skin, [0, shoulder + 0.04, 0], [0, shoulder + 0.16, 0], 0.085)
-    // Jacket lapels and a contrasting shirt make silhouettes readable at a distance.
+    this.torso = oval(this.upper, coat, 0, -0.25, 0, 0.26, 0.4, 0.17)
+    this.hips = oval(this.body, trousers, 0, 0.91, 0, 0.23, 0.14, 0.17)
+    rod(this.upper, skin, [0, 0.04, 0], [0, 0.16, 0], 0.085)
     if (style % 2 === 0) {
-      oval(this.body, '#e5d7b8', 0, shoulder - 0.06, 0.145, 0.075, 0.15, 0.025)
-      for (let j = 0; j < 3; j++) oval(this.body, '#bba57d', 0.075, shoulder - 0.15 - j * 0.085, 0.145, 0.015, 0.015, 0.012)
+      oval(this.upper, '#e5d7b8', 0, -0.06, 0.145, 0.075, 0.15, 0.025)
+      for (let j = 0; j < 3; j++) oval(this.upper, '#bba57d', 0.075, -0.15 - j * 0.085, 0.145, 0.015, 0.015, 0.012)
     }
     for (const side of [-1, 1]) {
-      const elbow = [side * 0.27, shoulder - 0.24, 0.08]
-      const hand = spec.persona === 'phone' ? [side * 0.10, shoulder - 0.23, 0.31] : [side * 0.20, hip + 0.01, 0.18]
-      rod(this.body, coat, [side * 0.20, shoulder, 0], elbow, 0.087)
-      rod(this.body, coat, elbow, hand, 0.073)
-      oval(this.body, skin, ...hand as [number, number, number], 0.07, 0.075, 0.065)
-      const knee = seated ? [side * 0.13, 0.54, 0.37] : [side * 0.13, 0.49, 0.02]
-      const ankle = seated ? [side * 0.13, 0.13, 0.41] : [side * 0.13, 0.13, 0.04]
-      rod(this.body, trousers, [side * 0.13, hip, 0], knee, 0.105)
-      rod(this.body, trousers, knee, ankle, 0.085)
-      oval(this.body, '#343039', side * 0.13, 0.105, ankle[2] + 0.065, 0.10, 0.08, 0.19)
+      const arm = side === 1 ? this.rightArm : new THREE.Group()
+      this.upper.add(arm)
+      const elbow = [side * 0.27, -0.24, 0.08]
+      const hand = spec.persona === 'phone' ? [side * 0.10, -0.23, 0.31] : [side * 0.20, -0.39, 0.18]
+      rod(arm, coat, [side * 0.20, 0, 0], elbow, 0.087)
+      rod(arm, coat, elbow, hand, 0.073)
+      oval(arm, skin, ...hand as [number, number, number], 0.07, 0.075, 0.065)
+      this.legs.push({
+        thigh: jointLimb(this.body, trousers, 0.105),
+        shin: jointLimb(this.body, trousers, 0.085),
+        foot: oval(this.body, '#343039', side * 0.13, 0.105, 0, 0.10, 0.08, 0.19),
+      })
     }
-    this.body.add(this.head)
-    this.head.position.y = headY
+    this.upper.add(this.raisedArm)
+    rod(this.raisedArm, coat, [0.2, 0, 0], [0.30, 0.25, 0.02], 0.083)
+    rod(this.raisedArm, skin, [0.30, 0.25, 0.02], [0.27, 0.67, 0.01], 0.058)
+    oval(this.raisedArm, skin, 0.27, 0.67, 0.01, 0.065, 0.08, 0.065)
+    this.upper.add(this.head)
+    this.head.position.y = 0.31
     oval(this.head, skin, 0, 0, 0, 0.174, 0.222, 0.17)
     for (const side of [-1, 1]) {
       oval(this.head, skin, side * 0.17, -0.025, 0, 0.04, 0.065, 0.044)
@@ -75,16 +95,33 @@ export class Passenger {
       }
       rod(this.head, '#584b3f', [-0.02, 0.025, 0.177], [0.02, 0.025, 0.177], 0.008)
     }
-    this.body.add(this.phone)
-    this.phone.position.set(0, shoulder - 0.19, 0.34)
+    this.upper.add(this.phone)
+    this.phone.position.set(0, -0.19, 0.34)
     box(this.phone, '#29343d', 0, 0, 0, 0.14, 0.22, 0.035, 0.025)
     box(this.phone, '#82b9ae', 0, 0, -0.021, 0.11, 0.17, 0.008, 0.01)
     this.phone.visible = spec.persona === 'phone'
-    if (pose === 'standing') {
-      // Raised arm holding the overhead rail.
-      rod(this.body, coat, [0.2, shoulder, 0], [0.30, shoulder + 0.25, 0.02], 0.083)
-      rod(this.body, skin, [0.30, shoulder + 0.25, 0.02], [0.27, 2.15, 0.01], 0.058)
-      oval(this.body, skin, 0.27, 2.15, 0.01, 0.065, 0.08, 0.065)
-    }
+    this.setPose(spec.pose === 'seated' ? 1 : 0)
+  }
+
+  setPose(seated: number, walkPhase?: number) {
+    const hip = 0.91 - 0.19 * seated
+    const shoulder = 1.48 - 0.35 * seated
+    this.upper.position.y = shoulder
+    this.hips.position.y = hip
+    this.torso.position.y = (hip - shoulder) / 2
+    this.torso.scale.y = (shoulder - hip) / 2 + 0.14
+    const useRail = seated < 0.05 && walkPhase === undefined && this.spec.pose === 'standing'
+    this.raisedArm.visible = useRail
+    this.rightArm.visible = !useRail
+    this.legs.forEach((leg, index) => {
+      const side = index === 0 ? -1 : 1
+      const stride = walkPhase === undefined ? 0 : Math.sin(walkPhase + index * Math.PI) * 0.16
+      const x = side * 0.13
+      const knee = new THREE.Vector3(x, 0.49 + 0.05 * seated, 0.02 + 0.35 * seated + stride * 0.6)
+      const ankle = new THREE.Vector3(x, 0.13 + Math.max(0, stride) * 0.12, 0.04 + 0.37 * seated + stride)
+      leg.thigh(new THREE.Vector3(x, hip, 0), knee)
+      leg.shin(knee, ankle)
+      leg.foot.position.set(x, ankle.y - 0.025, ankle.z + 0.065)
+    })
   }
 }

@@ -47,10 +47,26 @@ test('mirror checks have a visible turn before detection', () => {
 test('difficulty stages cap and events expire', () => {
   assert.equal(difficulty(59).stage, 0)
   assert.equal(difficulty(60).stage, 1)
-  assert.equal(difficulty(900).capacity, 10)
+  assert.equal(difficulty(900).capacity, 15)
   const events = new EventSystem()
   events.update(14, 28)
   assert.equal(events.current?.id, 'selfie')
   events.update(8, 28)
   assert.equal(events.current, null)
+})
+
+test('boarding fills every seat before assigning standing places', async () => {
+  const { allocatePlace, seatPlaces, standingPlaces } = await import('../src/passengers/Seating.ts')
+  const occupied = new Set()
+  for (const place of seatPlaces) {
+    const next = allocatePlace(occupied)
+    assert.equal(next.pose, 'seated')
+    occupied.add(next.id)
+  }
+  for (const place of standingPlaces) {
+    const next = allocatePlace(occupied)
+    assert.equal(next.pose, 'standing')
+    occupied.add(next.id)
+  }
+  assert.equal(allocatePlace(occupied), undefined)
 })
