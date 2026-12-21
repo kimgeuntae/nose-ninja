@@ -70,3 +70,11 @@ test('boarding fills every seat before assigning standing places', async () => {
   }
   assert.equal(allocatePlace(occupied), undefined)
 })
+
+test('gaze timing varies by passenger and accelerates over time', async () => {
+  const { gazeDelay, glanceChance } = await import('../src/passengers/GazeTiming.ts')
+  assert.notEqual(gazeDelay('phone', true, 1, () => 0.5), gazeDelay('skeptic', true, 1, () => 0.5))
+  assert.ok(gazeDelay('sleepy', false, 1, () => 0.5) > gazeDelay('sleepy', false, 1.9, () => 0.5))
+  assert.ok(gazeDelay('skeptic', false, 2, () => 0) >= 5.5)
+  assert.ok(glanceChance('observer', 1.9) > glanceChance('observer', 1))
+})

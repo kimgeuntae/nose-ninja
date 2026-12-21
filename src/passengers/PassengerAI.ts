@@ -1,14 +1,12 @@
 import * as THREE from 'three'
 import { EYE } from '../scene/BusScene'
 import type { Passenger, Persona } from './Passenger'
+import { gazeDelay, glanceChance } from './GazeTiming'
 
 export type GazeState = 'LookingForward' | 'LookingAtPhone' | 'LookingOutside' | 'Sleeping' | 'LookingAround' | 'LookingAtPlayer' | 'Suspicious'
-const behavior: Record<Persona, { idle: GazeState; glance: number; duration: number }> = {
-  phone: { idle: 'LookingAtPhone', glance: 0.17, duration: 4.3 },
-  window: { idle: 'LookingOutside', glance: 0.22, duration: 3.9 },
-  observer: { idle: 'LookingAround', glance: 0.40, duration: 2.7 },
-  sleepy: { idle: 'Sleeping', glance: 0.13, duration: 5.1 },
-  skeptic: { idle: 'LookingAround', glance: 0.58, duration: 2.5 },
+const idleState: Record<Persona, GazeState> = {
+  phone: 'LookingAtPhone', window: 'LookingOutside', observer: 'LookingAround',
+  sleepy: 'Sleeping', skeptic: 'LookingAround',
 }
 function wrap(a: number) { return Math.atan2(Math.sin(a), Math.cos(a)) }
 export class PassengerAI {
@@ -18,22 +16,20 @@ export class PassengerAI {
   private passenger: Passenger
   constructor(passenger: Passenger) {
     this.passenger = passenger
-    this.state = behavior[passenger.spec.persona].idle
-    this.remaining = 1 + Math.random() * 3
+    this.state = idleState[passenger.spec.persona]
+    this.remaining = gazeDelay(passenger.spec.persona, false, 1) * (0.65 + Math.random() * 0.35)
   }
   update(dt: number, speed: number, distracted: boolean, time: number, eventId?: string) {
     const p = this.passenger
-    const b = behavior[p.spec.persona]
-    this.remaining -= dt * speed
+    const idle = idleState[p.spec.persona]
+    this.remaining -= dt
     if (distracted) {
-      this.state = b.idle
-      this.remaining = Math.max(this.remaining, 1)
-    }
-    if (this.remaining <= 0) {
-      if (distracted) this.state = b.idle
-      else if (this.state === 'LookingAtPlayer' || this.state === 'Suspicious') this.state = b.idle
-      else this.state = Math.random() < b.glance ? 'LookingAtPlayer' : b.idle
-      this.remaining = this.state === 'LookingAtPlayer' ? 1.7 + Math.random() * 1.6 : b.duration * (0.7 + Math.random() * 0.6)
+      this.state = idle
+      this.remaining = Math.max(this.remaining, 2)
+    } else if (this.remaining <= 0) {
+      const wasLooking = this.state === 'LookingAtPlayer' || this.state === 'Suspicious'
+      this.state = !wasLooking && Math.random() < glanceChance(p.spec.persona, speed) ? 'LookingAtPlayer' : idle
+      this.remaining = gazeDelay(p.spec.persona, this.state === 'LookingAtPlayer', speed)
     }
     if (eventId === 'wake' && p.spec.persona === 'sleepy') this.state = 'LookingAtPlayer'
     if (eventId === 'selfie' && p.spec.persona === 'phone') this.state = 'LookingAtPhone'
