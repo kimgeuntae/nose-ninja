@@ -36,10 +36,10 @@ test('any passenger or mirror gaze catches picking immediately', () => {
 })
 test('mirror checks have a visible turn before detection', () => {
   const mirror = new MirrorCheckSystem()
-  mirror.update(9)
+  mirror.update(20)
   assert.equal(mirror.active, true)
   assert.equal(mirror.watching, false)
-  mirror.update(0.4)
+  mirror.update(0.6)
   assert.equal(mirror.watching, true)
   mirror.update(3)
   assert.equal(mirror.watching, false)
@@ -71,10 +71,11 @@ test('boarding fills every seat before assigning standing places', async () => {
   assert.equal(allocatePlace(occupied), undefined)
 })
 
-test('gaze timing varies by passenger and accelerates over time', async () => {
-  const { gazeDelay, glanceChance } = await import('../src/passengers/GazeTiming.ts')
-  assert.notEqual(gazeDelay('phone', true, 1, () => 0.5), gazeDelay('skeptic', true, 1, () => 0.5))
-  assert.ok(gazeDelay('sleepy', false, 1, () => 0.5) > gazeDelay('sleepy', false, 1.9, () => 0.5))
-  assert.ok(gazeDelay('skeptic', false, 2, () => 0) >= 5.5)
-  assert.ok(glanceChance('observer', 1.9) > glanceChance('observer', 1))
+test('gaze timing grows with accumulated picking time', async () => {
+  const { gazeDelay, glanceChance, pickingPressure } = await import('../src/passengers/GazeTiming.ts')
+  assert.notEqual(gazeDelay('phone', true, 0, () => 0.5), gazeDelay('book', true, 0, () => 0.5))
+  assert.ok(gazeDelay('sleepy', false, 0, () => 0.5) > gazeDelay('sleepy', false, 90, () => 0.5))
+  assert.ok(glanceChance('observer', 90) > glanceChance('observer', 0))
+  assert.equal(pickingPressure(0), 0)
+  assert.ok(pickingPressure(10000) <= 1)
 })

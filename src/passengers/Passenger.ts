@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { box, mesh, oval, ring, rod } from '../scene/geometry'
 
-export type Persona = 'phone' | 'window' | 'observer' | 'sleepy' | 'skeptic'
+export type Persona = 'phone' | 'book' | 'window' | 'observer' | 'sleepy' | 'skeptic'
 export type Pose = 'seated' | 'standing'
 export interface PassengerSpec {
   x: number
@@ -31,6 +31,7 @@ export class Passenger {
   readonly head = new THREE.Group()
   readonly spec: PassengerSpec
   readonly phone = new THREE.Group()
+  readonly book = new THREE.Group()
   readonly body = new THREE.Group()
   private upper = new THREE.Group()
   private torso: THREE.Mesh
@@ -58,7 +59,7 @@ export class Passenger {
       const arm = side === 1 ? this.rightArm : new THREE.Group()
       this.upper.add(arm)
       const elbow = [side * 0.27, -0.24, 0.08]
-      const hand = spec.persona === 'phone' ? [side * 0.10, -0.23, 0.31] : [side * 0.20, -0.39, 0.18]
+      const hand = spec.persona === 'phone' || spec.persona === 'book' ? [side * 0.10, -0.23, 0.31] : [side * 0.20, -0.39, 0.18]
       rod(arm, coat, [side * 0.20, 0, 0], elbow, 0.087)
       rod(arm, coat, elbow, hand, 0.073)
       oval(arm, skin, ...hand as [number, number, number], 0.07, 0.075, 0.065)
@@ -100,6 +101,17 @@ export class Passenger {
     box(this.phone, '#29343d', 0, 0, 0, 0.14, 0.22, 0.035, 0.025)
     box(this.phone, '#82b9ae', 0, 0, -0.021, 0.11, 0.17, 0.008, 0.01)
     this.phone.visible = spec.persona === 'phone'
+    this.upper.add(this.book)
+    this.book.position.set(0, -0.25, 0.34)
+    for (const side of [-1, 1]) {
+      const page = new THREE.Group()
+      page.position.x = side * 0.075
+      page.rotation.z = side * 0.17
+      this.book.add(page)
+      box(page, '#815644', 0, 0, 0, 0.15, 0.025, 0.22, 0.008)
+      box(page, '#eadcbb', 0, 0.018, 0, 0.14, 0.024, 0.20, 0.006)
+    }
+    this.book.visible = spec.persona === 'book'
     this.setPose(spec.pose === 'seated' ? 1 : 0)
   }
 
