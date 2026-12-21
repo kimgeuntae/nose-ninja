@@ -162,11 +162,11 @@ export class BusScene {
     // The driver's gaze still uses the forward mirror position above.
     const displayPosition = new THREE.Vector3(0, 2.48, 1.1)
     box(this.mirrorMount, '#34453a', 0, 2.80, 1.1, 0.30, 0.07, 0.22)
-    rod(this.mirrorMount, '#34453a', [0, 2.79, 1.1], [0, 2.67, 1.1], 0.035)
+    rod(this.mirrorMount, '#34453a', [0, 2.79, 1.1], [0, 2.63, 1.1], 0.035)
     const mirrorFace = new THREE.Group()
     mirrorFace.position.copy(displayPosition)
     mirrorFace.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), EYE.clone().sub(displayPosition).normalize())
-    mirrorFace.scale.set(2.0, 1.55, 1)
+    mirrorFace.scale.set(1.0, 0.775, 0.75)
     this.mirrorMount.add(mirrorFace)
     box(mirrorFace, '#29382f', 0, 0, 0, 1.10, 0.42, 0.075, 0.065)
     this.mirrorSurface = mesh(mirrorFace, roundedPlane(0.98, 0.32, 0.045),
