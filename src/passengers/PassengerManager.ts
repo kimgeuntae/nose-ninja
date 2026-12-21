@@ -1,8 +1,9 @@
 import * as THREE from 'three'
-import { BusScene, initialSpecs } from '../scene/BusScene'
+import { BusScene } from '../scene/BusScene'
 import type { Passenger, PassengerSpec } from './Passenger'
 import { PassengerAI } from './PassengerAI'
-import { allocatePlace, seatPlaces, type Place } from './Seating'
+import { allocatePlace, type Place } from './Seating'
+import { initialPopulation, makePassenger } from './Population'
 
 type Motion = 'stationary' | 'walking' | 'sitting' | 'standing-up'
 interface Rider {
@@ -14,13 +15,6 @@ interface Rider {
   pose: number
   leaving: boolean
 }
-const variants = [
-  { skin: '#e0a27b', coat: '#77638a', hair: '#544039', persona: 'skeptic', style: 2 },
-  { skin: '#a96e50', coat: '#5c8279', hair: '#302820', persona: 'phone', style: 0 },
-  { skin: '#d59870', coat: '#b66c4b', hair: '#493126', persona: 'observer', style: 1 },
-  { skin: '#c58d69', coat: '#557396', hair: '#382d26', persona: 'book', style: 2 },
-  { skin: '#e2ab82', coat: '#8c7858', hair: '#a3917c', persona: 'sleepy', style: 1 },
-] as const
 const point = (x: number, z: number) => new THREE.Vector3(x, 0, z)
 function turn(current: number, target: number, dt: number) {
   const delta = Math.atan2(Math.sin(target - current), Math.cos(target - current))
@@ -31,18 +25,13 @@ export class PassengerManager {
   private riders: Rider[] = []
   private nextArrival = 8
   private nextExit = 40
-  private variant = 0
   constructor(private bus: BusScene) { this.reset() }
   reset() {
     for (const p of this.bus.passengers) this.bus.scene.remove(p.root)
     this.bus.passengers.length = 0
-    this.riders = initialSpecs.map(spec => {
-      const place = seatPlaces.find(s => s.x === spec.x && s.z === spec.z)!
-      return this.create(spec, place, true)
-    })
+    this.riders = initialPopulation().map(({ spec, place }) => this.create(spec, place, true))
     this.nextArrival = 8
     this.nextExit = 40
-    this.variant = 0
   }
   private create(spec: PassengerSpec, place: Place, alreadyAboard: boolean): Rider {
     const passenger = this.bus.addPassenger(spec)
@@ -82,8 +71,8 @@ export class PassengerManager {
     if (time >= this.nextArrival && this.riders.length < capacity) {
       const place = this.reserve()
       if (place) {
-        const index = this.variant++
-        const spec = { ...place, ...variants[index % variants.length] }
+        const used = new Set(this.riders.flatMap(r => r.passenger.spec.appearanceId === undefined ? [] : [r.passenger.spec.appearanceId]))
+        const spec = makePassenger(place, used)
         this.riders.push(this.create(spec, place, false))
       }
       this.nextArrival = time + Math.max(5, 12 - Math.floor(time / 60))

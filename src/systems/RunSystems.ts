@@ -10,7 +10,7 @@ export class PickingTimeSystem {
 }
 export function difficulty(seconds: number) {
   const stage = Math.min(5, Math.floor(seconds / 60))
-  return { stage, speed: 1 + stage * 0.18, capacity: Math.min(15, 7 + stage * 2), eventInterval: Math.max(9, 28 - stage * 3) }
+  return { stage, speed: 1 + stage * 0.18, capacity: Math.min(15, 9 + stage * 2), eventInterval: Math.max(9, 28 - stage * 3) }
 }
 export function caughtPicking(picking: boolean, passengerWatching: boolean, mirrorWatching: boolean) {
   return picking && (passengerWatching || mirrorWatching)

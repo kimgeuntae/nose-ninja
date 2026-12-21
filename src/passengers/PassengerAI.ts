@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { EYE } from '../scene/BusScene'
 import type { Passenger, Persona } from './Passenger'
-import { gazeDelay, glanceChance, pickingPressure } from './GazeTiming'
+import { createAttention, gazeDelay, glanceChance, pickingPressure, type AttentionProfile } from './GazeTiming'
 import { gazeHits } from './GazeGeometry'
 
 export type GazeState = 'LookingForward' | 'LookingAtPhone' | 'LookingAtBook' | 'LookingOutside' | 'Sleeping' | 'LookingAround' | 'LookingAtPlayer' | 'Suspicious'
@@ -13,13 +13,14 @@ function wrap(a: number) { return Math.atan2(Math.sin(a), Math.cos(a)) }
 export class PassengerAI {
   state: GazeState
   private remaining: number
+  private attention: AttentionProfile = createAttention()
   private phase = Math.random() * 6
   private lastPressureScale = 1
   private passenger: Passenger
   constructor(passenger: Passenger) {
     this.passenger = passenger
     this.state = idleState[passenger.spec.persona]
-    this.remaining = gazeDelay(passenger.spec.persona, false, 0) * (0.65 + Math.random() * 0.35)
+    this.remaining = gazeDelay(this.attention, false, 0) * (0.65 + Math.random() * 0.35)
   }
   update(dt: number, pickingSeconds: number, distracted: boolean, time: number, eventId?: string) {
     const p = this.passenger
@@ -34,10 +35,10 @@ export class PassengerAI {
       this.remaining = Math.max(this.remaining, 2)
     } else if (this.remaining <= 0) {
       const wasLooking = this.state === 'LookingAtPlayer' || this.state === 'Suspicious'
-      this.state = !wasLooking && Math.random() < glanceChance(p.spec.persona, pickingSeconds) ? 'LookingAtPlayer' : idle
-      this.remaining = gazeDelay(p.spec.persona, this.state === 'LookingAtPlayer', pickingSeconds)
+      this.state = !wasLooking && Math.random() < glanceChance(this.attention, pickingSeconds) ? 'LookingAtPlayer' : idle
+      this.remaining = gazeDelay(this.attention, this.state === 'LookingAtPlayer', pickingSeconds)
     }
-    const effective = eventId === 'wake' && p.spec.persona === 'sleepy' ? (pickingSeconds > 25 ? 'LookingAtPlayer' : 'LookingForward') : this.state
+    const effective = eventId === 'wake' && p.spec.persona === 'sleepy' ? 'LookingForward' : this.state
     if (eventId === 'selfie' && p.spec.persona === 'phone') this.state = 'LookingAtPhone'
     p.phone.rotation.x = eventId === 'selfie' ? -0.8 : 0
     const worldYaw = Math.atan2(EYE.x - p.root.position.x, EYE.z - p.root.position.z)

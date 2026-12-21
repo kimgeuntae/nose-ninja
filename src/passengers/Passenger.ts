@@ -13,6 +13,7 @@ export interface PassengerSpec {
   coat: string
   hair: string
   style: number
+  appearanceId?: number
 }
 
 function jointLimb(parent: THREE.Object3D, color: string, radius: number) {
