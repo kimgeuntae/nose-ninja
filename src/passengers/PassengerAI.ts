@@ -4,11 +4,12 @@ import type { Passenger, Persona } from './Passenger'
 import { createAttention, gazeDelay, glanceChance, pickingPressure, type AttentionProfile } from './GazeTiming'
 import { gazeHits } from './GazeGeometry'
 import { poleBlocksSight } from '../scene/BusPoles'
+import { SleepCycle } from './SleepCycle'
 
 export type GazeState = 'LookingForward' | 'LookingAtPhone' | 'LookingAtBook' | 'LookingOutside' | 'Sleeping' | 'LookingAround' | 'LookingAtPlayer' | 'Suspicious'
 const idleState: Record<Persona, GazeState> = {
   phone: 'LookingAtPhone', book: 'LookingAtBook', window: 'LookingOutside', observer: 'LookingForward',
-  sleepy: 'Sleeping', skeptic: 'LookingAround',
+  sleepy: 'LookingForward', skeptic: 'LookingAround',
 }
 function wrap(a: number) { return Math.atan2(Math.sin(a), Math.cos(a)) }
 export class PassengerAI {
@@ -17,6 +18,7 @@ export class PassengerAI {
   private attention: AttentionProfile = createAttention()
   private phase = Math.random() * 6
   private lastPressureScale = 1
+  private sleep = new SleepCycle()
   private lean = 0
   private leanSide = 0
   private passenger: Passenger
@@ -25,9 +27,29 @@ export class PassengerAI {
     this.state = idleState[passenger.spec.persona]
     this.remaining = gazeDelay(this.attention, false, 0) * (0.65 + Math.random() * 0.35)
   }
+  sleepFor(seconds: number) { this.sleep.sleepFor(seconds) }
+  wake() { this.sleep.update(0, false, true) }
   update(dt: number, pickingSeconds: number, distracted: boolean, time: number, eventId?: string) {
     const p = this.passenger
     const idle = idleState[p.spec.persona]
+    const wasSleeping = this.sleep.sleeping
+    const sleeping = this.sleep.update(dt, p.spec.pose === 'seated', eventId === 'wake')
+    if (sleeping) {
+      this.state = 'Sleeping'
+      p.setLean(0)
+      p.setSleeping(true, time, this.phase)
+      const blend = 1 - Math.exp(-dt * 4)
+      const nod = 0.52 + 0.17 * Math.sin(time * 1.7 + this.phase) + 0.06 * Math.sin(time * 3.4 + this.phase)
+      p.head.rotation.x += (nod - p.head.rotation.x) * blend
+      p.head.rotation.y += (0.12 * Math.sin(time + this.phase) - p.head.rotation.y) * blend
+      p.aimEyes(0, 0.16, 0.23, 0.16, blend)
+      return false
+    }
+    p.setSleeping(false)
+    if (wasSleeping || this.state === 'Sleeping') {
+      this.state = idle
+      this.remaining = 8 + Math.random() * 12
+    }
     const pressureScale = 1 + 1.35 * pickingPressure(pickingSeconds)
     if (this.state !== 'LookingAtPlayer' && this.state !== 'Suspicious')
       this.remaining *= this.lastPressureScale / pressureScale
@@ -41,7 +63,7 @@ export class PassengerAI {
       this.state = !wasLooking && Math.random() < glanceChance(this.attention, pickingSeconds) ? 'LookingAtPlayer' : idle
       this.remaining = gazeDelay(this.attention, this.state === 'LookingAtPlayer', pickingSeconds)
     }
-    const effective = eventId === 'wake' && p.spec.persona === 'sleepy' ? 'LookingForward' : this.state
+    const effective = this.state
     if (eventId === 'selfie' && p.spec.persona === 'phone') this.state = 'LookingAtPhone'
     p.phone.rotation.x = eventId === 'selfie' ? -0.8 : 0
     const wantsLook = effective === 'LookingAtPlayer' || effective === 'Suspicious'

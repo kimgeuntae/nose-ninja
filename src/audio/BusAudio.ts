@@ -136,7 +136,8 @@ export class BusAudio {
 
   step(x: number, z: number) {
     const volume = 0.10 * Math.max(0.3, 1 - Math.abs(z - 4.8) / 18)
-    this.burst(0.095, 280, volume, x)
+    this.burst(0.13, 350, volume * 1.4, x)
+    this.burst(0.07, 1050, volume * 0.3, x, 'bandpass')
     this.tone(105, 55, 0.09, volume * 0.6, x)
   }
 

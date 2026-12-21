@@ -13,3 +13,6 @@ export function poleBlocksSight(from: Point, to: Point, margin = 0.035) {
     return y >= 0.06 && y <= 2.75 && Math.hypot(from.x + dx * t - pole.x, from.z + dz * t - pole.z) < 0.033 + margin
   })
 }
+
+export const busHandles = [-1, 1].flatMap(side =>
+  Array.from({ length: 10 }, (_, i) => ({ x: side * 0.91, y: 2.15, z: -5.8 + i * 1.15 })))

@@ -5,7 +5,7 @@ import { seatPlaces } from '../passengers/Seating'
 import { DetectionMarker } from './DetectionMarker'
 import { reflectedGazeHits } from '../passengers/GazeGeometry'
 import { mirrorPose } from '../systems/EventSystem'
-import { busPoles } from './BusPoles'
+import { busHandles, busPoles } from './BusPoles'
 
 export const EYE = new THREE.Vector3(0, 1.63, 4.8)
 const rail = '#d8a64b', frame = '#3d554d', trim = '#768b79'
@@ -68,6 +68,8 @@ export class BusScene {
   readonly passengers: Passenger[] = []
   private city: THREE.CanvasTexture
   private driver: Passenger
+  private originalDriver: Passenger
+  private replacementDriver: Passenger
   private doorLeaves: { group: THREE.Group; z: number; side: number; door: 'front' | 'rear' }[] = []
   private doorAmount = { front: 0, rear: 0 }
   readonly mirrorCamera = new THREE.PerspectiveCamera(24, 3.2, 0.08, 30)
@@ -123,7 +125,7 @@ export class BusScene {
         rod(s, rail, [x, 0.06, z], [x, 2.75, z], 0.033)
         oval(s, '#a48342', x, 0.07, z, 0.09, 0.035, 0.09)
       }
-      for (let z = -5.8; z < 5; z += 1.15) {
+      for (const { z } of busHandles.filter(handle => Math.sign(handle.x) === side)) {
         rod(s, '#4d5545', [side * 0.91, 2.51, z], [side * 0.91, 2.31, z], 0.018)
         const handle = ring(s, rail, side * 0.91, 2.23, z, 0.085, 0.018)
         handle.scale.y = 1.25
@@ -150,7 +152,10 @@ export class BusScene {
     seat(s, -1.38, -5.65, Math.PI)
     const driver = new Passenger({ x: -1.38, z: -5.65, yaw: Math.PI, persona: 'observer', pose: 'seated', skin: '#ab7757', coat: '#34495b', hair: '#3e3029', style: 0 })
     this.driver = driver
-    s.add(driver.root)
+    this.originalDriver = driver
+    this.replacementDriver = new Passenger({ x: -1.38, z: -5.65, yaw: Math.PI, persona: 'observer', pose: 'seated', skin: '#c58d69', coat: '#403e49', hair: '#302820', style: 1 })
+    this.replacementDriver.root.visible = false
+    s.add(driver.root, this.replacementDriver.root)
     // The central mirror display uses a dedicated view of the driver's face.
     this.mirrorCamera.position.set(-1.38, 1.58, -6.75)
     this.mirrorCamera.lookAt(-1.38, 1.46, -5.65)
@@ -232,6 +237,11 @@ export class BusScene {
     }
     for (const leaf of this.doorLeaves)
       leaf.group.position.z = leaf.z + leaf.side * 0.54 * this.doorAmount[leaf.door]
+  }
+  setHijacked(hijacked: boolean) {
+    this.originalDriver.root.visible = !hijacked
+    this.replacementDriver.root.visible = hijacked
+    this.driver = hijacked ? this.replacementDriver : this.originalDriver
   }
   updateDriver(dt: number, checkingMirror: boolean, elapsed = 0) {
     const f = 1 - Math.exp(-dt * 6)

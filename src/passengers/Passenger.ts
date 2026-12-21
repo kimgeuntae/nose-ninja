@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { box, mesh, oval, ring, rod } from '../scene/geometry'
+import { busHandles } from '../scene/BusPoles'
 
 export type Persona = 'phone' | 'book' | 'window' | 'observer' | 'sleepy' | 'skeptic'
 export type Pose = 'seated' | 'standing'
@@ -14,6 +15,28 @@ export interface PassengerSpec {
   hair: string
   style: number
   appearanceId?: number
+  special?: 'drunk'
+}
+
+let sleepTexture: THREE.CanvasTexture | undefined
+function sleepMarkTexture() {
+  if (sleepTexture) return sleepTexture
+  const canvas = document.createElement('canvas')
+  canvas.width = 256
+  canvas.height = 128
+  const ctx = canvas.getContext('2d')!
+  ctx.font = 'italic 900 76px Arial, sans-serif'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.lineJoin = 'round'
+  ctx.lineWidth = 10
+  ctx.strokeStyle = '#16456c'
+  ctx.fillStyle = '#63c9ff'
+  ctx.strokeText('zzz', 128, 64)
+  ctx.fillText('zzz', 128, 64)
+  sleepTexture = new THREE.CanvasTexture(canvas)
+  sleepTexture.colorSpace = THREE.SRGBColorSpace
+  return sleepTexture
 }
 
 function jointLimb(parent: THREE.Object3D, color: string, radius: number) {
@@ -34,6 +57,7 @@ export class Passenger {
   readonly phone = new THREE.Group()
   readonly book = new THREE.Group()
   readonly body = new THREE.Group()
+  private sleepMark = new THREE.Sprite()
   private upper = new THREE.Group()
   private shoulderHeight = 0
   private pupils: THREE.Mesh[] = []
@@ -41,14 +65,16 @@ export class Passenger {
   private eyePitch = 0
   private torso: THREE.Mesh
   private hips: THREE.Mesh
-  private raisedArm = new THREE.Group()
-  private rightArm = new THREE.Group()
+  private arms: THREE.Group[] = []
+  private grips: { group: THREE.Group; upper: ReturnType<typeof jointLimb>; lower: ReturnType<typeof jointLimb>; hand: THREE.Mesh }[] = []
+  gripping = false
   private legs: { thigh: ReturnType<typeof jointLimb>; shin: ReturnType<typeof jointLimb>; foot: THREE.Mesh }[] = []
 
   constructor(spec: PassengerSpec) {
     this.spec = spec
     const { skin, coat, hair, style } = spec
     this.root.position.set(spec.x, 0, spec.z)
+    this.root.rotation.order = 'YXZ'
     this.root.rotation.y = spec.yaw
     this.root.add(this.body)
     this.body.add(this.upper)
@@ -61,7 +87,8 @@ export class Passenger {
       for (let j = 0; j < 3; j++) oval(this.upper, '#bba57d', 0.075, -0.15 - j * 0.085, 0.145, 0.015, 0.015, 0.012)
     }
     for (const side of [-1, 1]) {
-      const arm = side === 1 ? this.rightArm : new THREE.Group()
+      const arm = new THREE.Group()
+      this.arms.push(arm)
       this.upper.add(arm)
       const elbow = [side * 0.27, -0.24, 0.08]
       const hand = spec.persona === 'phone' || spec.persona === 'book' ? [side * 0.10, -0.23, 0.31] : [side * 0.20, -0.39, 0.18]
@@ -74,13 +101,24 @@ export class Passenger {
         foot: oval(this.body, '#343039', side * 0.13, 0.105, 0, 0.10, 0.08, 0.19),
       })
     }
-    this.upper.add(this.raisedArm)
-    rod(this.raisedArm, coat, [0.2, 0, 0], [0.30, 0.25, 0.02], 0.083)
-    rod(this.raisedArm, skin, [0.30, 0.25, 0.02], [0.27, 0.67, 0.01], 0.058)
-    oval(this.raisedArm, skin, 0.27, 0.67, 0.01, 0.065, 0.08, 0.065)
+    for (const side of [-1, 1]) {
+      const group = new THREE.Group()
+      this.upper.add(group)
+      group.visible = false
+      this.grips.push({
+        group,
+        upper: jointLimb(group, coat, 0.083),
+        lower: jointLimb(group, skin, 0.058),
+        hand: oval(group, skin, 0, 0, 0, 0.065, 0.078, 0.065),
+      })
+    }
     this.upper.add(this.head)
     this.head.position.y = 0.31
     this.head.rotation.order = 'YXZ'
+    this.sleepMark.material = new THREE.SpriteMaterial({ map: sleepMarkTexture(), transparent: true, depthWrite: false })
+    this.sleepMark.scale.set(0.42, 0.21, 1)
+    this.sleepMark.visible = false
+    this.upper.add(this.sleepMark)
     oval(this.head, skin, 0, 0, 0, 0.174, 0.222, 0.17)
     for (const side of [-1, 1]) {
       oval(this.head, skin, side * 0.17, -0.025, 0, 0.04, 0.065, 0.044)
@@ -144,6 +182,57 @@ export class Passenger {
       .applyQuaternion(this.head.getWorldQuaternion(new THREE.Quaternion()))
   }
 
+  setSleeping(sleeping: boolean, time = 0, phase = 0) {
+    this.sleepMark.visible = sleeping
+    if (sleeping) {
+      this.sleepMark.position.set(0.10 + Math.sin(time * 1.5 + phase) * 0.025,
+        0.66 + Math.sin(time * 2 + phase) * 0.035, 0.04)
+    }
+  }
+
+  gesture(time: number, intensity: number) {
+    this.arms.forEach((arm, index) => {
+      const side = index === 0 ? -1 : 1
+      arm.rotation.z = side * intensity * (0.45 + 0.38 * Math.sin(time * 7 + index * 2))
+      arm.rotation.x = intensity * (-0.55 + 0.25 * Math.cos(time * 6 + index))
+    })
+  }
+
+  gripHandle() {
+    this.gripping = false
+    let best: { arm: number; target: THREE.Vector3; distance: number } | undefined
+    for (let arm = 0; arm < 2; arm++) {
+      const side = arm === 0 ? -1 : 1
+      const shoulder = new THREE.Vector3(side * 0.20, 0, 0)
+      const worldShoulder = this.upper.localToWorld(shoulder.clone())
+      for (const handle of busHandles) {
+        const world = new THREE.Vector3(handle.x, handle.y, handle.z)
+        const distance = world.distanceTo(worldShoulder)
+        if (distance < 0.84 && (!best || distance < best.distance))
+          best = { arm, target: this.upper.worldToLocal(world), distance }
+      }
+    }
+    if (!best) return false
+    const side = best.arm === 0 ? -1 : 1
+    const shoulder = new THREE.Vector3(side * 0.20, 0, 0)
+    const direction = best.target.clone().sub(shoulder).normalize()
+    const bend = new THREE.Vector3(0, -1, 0.35)
+    bend.addScaledVector(direction, -bend.dot(direction)).normalize()
+    const upperLength = 0.39, lowerLength = 0.41
+    const reach = Math.min(best.distance, upperLength + lowerLength)
+    const along = (upperLength ** 2 - lowerLength ** 2 + reach ** 2) / (2 * reach)
+    const elbow = shoulder.clone().addScaledVector(direction, along)
+      .addScaledVector(bend, Math.sqrt(Math.max(0, upperLength ** 2 - along ** 2)))
+    const grip = this.grips[best.arm]
+    grip.upper(shoulder, elbow)
+    grip.lower(elbow, best.target)
+    grip.hand.position.copy(best.target)
+    grip.group.visible = true
+    this.arms[best.arm].visible = false
+    this.gripping = true
+    return true
+  }
+
   setLean(side: number) {
     const hip = this.hips.position.y
     this.upper.rotation.set(Math.abs(side) * 0.20, 0, -side * 0.80)
@@ -162,9 +251,10 @@ export class Passenger {
     this.hips.position.y = hip
     this.torso.position.y = (hip - shoulder) / 2
     this.torso.scale.y = (shoulder - hip) / 2 + 0.14
-    const useRail = seated < 0.05 && walkPhase === undefined && this.spec.pose === 'standing'
-    this.raisedArm.visible = useRail
-    this.rightArm.visible = !useRail
+    this.gripping = false
+    this.sleepMark.visible = false
+    this.grips.forEach(grip => { grip.group.visible = false })
+    this.arms.forEach(arm => { arm.visible = true; arm.rotation.set(0, 0, 0) })
     this.legs.forEach((leg, index) => {
       const side = index === 0 ? -1 : 1
       const stride = walkPhase === undefined ? 0 : Math.sin(walkPhase + index * Math.PI) * 0.16

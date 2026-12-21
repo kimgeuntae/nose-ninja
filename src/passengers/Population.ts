@@ -15,7 +15,7 @@ const looks = [
   ['#ac7658', '#586a91', '#2f2925', 0],
   ['#efb995', '#a46176', '#654838', 1],
 ] as const
-const activities: readonly Persona[] = ['phone', 'book', 'window', 'observer', 'sleepy', 'skeptic']
+const activities: readonly Persona[] = ['phone', 'book', 'window', 'observer', 'skeptic']
 
 function shuffled<T>(items: readonly T[], random: () => number): T[] {
   const result = [...items]
