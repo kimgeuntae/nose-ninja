@@ -95,7 +95,7 @@ export class PassengerManager {
       }
       this.nextExit = time + Math.max(15, 45 - Math.floor(time / 60) * 5)
     }
-    let watcher: string | null = null
+    let watcher: Passenger | null = null
     for (const r of [...this.riders]) {
       const p = r.passenger
       if (r.motion === 'standing-up') {
@@ -140,7 +140,7 @@ export class PassengerManager {
       } else {
         p.setPose(r.pose)
         p.root.rotation.y = r.place.yaw
-        if (r.ai.update(dt, pickingSeconds, eventId === 'selfie' || eventId === 'brake', time, eventId)) watcher = p.spec.persona
+        if (r.ai.update(dt, pickingSeconds, eventId === 'selfie' || eventId === 'brake', time, eventId)) watcher = p
         p.body.rotation.z = eventId === 'brake' ? 0.13 : 0
       }
     }

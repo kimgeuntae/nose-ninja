@@ -34,6 +34,9 @@ export class Passenger {
   readonly book = new THREE.Group()
   readonly body = new THREE.Group()
   private upper = new THREE.Group()
+  private pupils: THREE.Mesh[] = []
+  private eyeYaw = 0
+  private eyePitch = 0
   private torso: THREE.Mesh
   private hips: THREE.Mesh
   private raisedArm = new THREE.Group()
@@ -75,11 +78,12 @@ export class Passenger {
     oval(this.raisedArm, skin, 0.27, 0.67, 0.01, 0.065, 0.08, 0.065)
     this.upper.add(this.head)
     this.head.position.y = 0.31
+    this.head.rotation.order = 'YXZ'
     oval(this.head, skin, 0, 0, 0, 0.174, 0.222, 0.17)
     for (const side of [-1, 1]) {
       oval(this.head, skin, side * 0.17, -0.025, 0, 0.04, 0.065, 0.044)
       oval(this.head, '#f6e5cb', side * 0.069, 0.022, 0.145, 0.050, 0.034, 0.028)
-      oval(this.head, '#342b28', side * 0.069, 0.020, 0.167, 0.021, 0.027, 0.014)
+      this.pupils.push(oval(this.head, '#342b28', side * 0.069, 0.020, 0.167, 0.021, 0.027, 0.014))
       const brow = oval(this.head, hair, side * 0.073, 0.075, 0.15, 0.060, 0.015, 0.018)
       brow.rotation.z = side * (style % 2 ? 0.13 : -0.08)
     }
@@ -113,6 +117,29 @@ export class Passenger {
     }
     this.book.visible = spec.persona === 'book'
     this.setPose(spec.pose === 'seated' ? 1 : 0)
+  }
+
+  aimEyes(yaw: number, pitch: number, yawLimit = 0.23, pitchLimit = 0.16, blend = 1) {
+    this.eyeYaw = THREE.MathUtils.lerp(this.eyeYaw, THREE.MathUtils.clamp(yaw, -yawLimit, yawLimit), blend)
+    this.eyePitch = THREE.MathUtils.lerp(this.eyePitch, THREE.MathUtils.clamp(pitch, -pitchLimit, pitchLimit), blend)
+    this.pupils.forEach((pupil, index) => {
+      const side = index === 0 ? -1 : 1
+      pupil.position.x = side * 0.069 + Math.sin(this.eyeYaw) * 0.043
+      pupil.position.y = 0.020 - Math.sin(this.eyePitch) * 0.043
+    })
+  }
+
+  aimEyesAt(target: THREE.Vector3, yawLimit = 0.23, pitchLimit = 0.16, blend = 1) {
+    const origin = this.head.getWorldPosition(new THREE.Vector3())
+    const local = target.clone().sub(origin).normalize()
+      .applyQuaternion(this.head.getWorldQuaternion(new THREE.Quaternion()).invert())
+    this.aimEyes(Math.atan2(local.x, local.z), -Math.asin(THREE.MathUtils.clamp(local.y, -1, 1)), yawLimit, pitchLimit, blend)
+  }
+
+  gazeDirection() {
+    const cp = Math.cos(this.eyePitch)
+    return new THREE.Vector3(Math.sin(this.eyeYaw) * cp, -Math.sin(this.eyePitch), Math.cos(this.eyeYaw) * cp)
+      .applyQuaternion(this.head.getWorldQuaternion(new THREE.Quaternion()))
   }
 
   setPose(seated: number, walkPhase?: number) {

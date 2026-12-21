@@ -2,6 +2,8 @@ import * as THREE from 'three'
 import { box, mesh, oval, ring, rod } from './geometry'
 import { Passenger, type PassengerSpec } from '../passengers/Passenger'
 import { seatPlaces } from '../passengers/Seating'
+import { DetectionMarker } from './DetectionMarker'
+import { reflectedGazeHits } from '../passengers/GazeGeometry'
 
 export const EYE = new THREE.Vector3(0, 1.63, 4.8)
 const rail = '#d8a64b', frame = '#3d554d', trim = '#768b79'
@@ -74,7 +76,12 @@ export class BusScene {
   private driver: Passenger
   private doorLeaves: { group: THREE.Group; z: number; side: number; door: 'front' | 'rear' }[] = []
   private doorAmount = { front: 0, rear: 0 }
-  readonly mirrorCamera = new THREE.PerspectiveCamera(28, 3.2, 0.08, 30)
+  readonly mirrorCamera = new THREE.PerspectiveCamera(24, 3.2, 0.08, 30)
+  private mirrorSurface: THREE.Mesh
+  private mirrorNormal = new THREE.Vector3()
+  private mirrorMount = new THREE.Group()
+  private readonly mirrorPosition = new THREE.Vector3(0, 2.48, -6.80)
+  private detection: DetectionMarker
   constructor() {
     const s = this.scene
     s.background = new THREE.Color('#b8c6ad')
@@ -152,7 +159,21 @@ export class BusScene {
     s.add(driver.root)
     // The central mirror display uses a dedicated view of the driver's face.
     this.mirrorCamera.position.set(-1.38, 1.58, -6.75)
-    this.mirrorCamera.lookAt(-1.38, 1.43, -5.65)
+    this.mirrorCamera.lookAt(-1.38, 1.46, -5.65)
+    // Aim the mirror normal between the driver's eyes and the player's seat.
+    const driverEye = driver.head.getWorldPosition(new THREE.Vector3())
+    this.mirrorNormal.copy(driverEye).sub(this.mirrorPosition).normalize()
+      .add(EYE.clone().sub(this.mirrorPosition).normalize()).normalize()
+    s.add(this.mirrorMount)
+    rod(this.mirrorMount, '#34453a', [0, 2.82, -6.80], [0, 2.60, -6.80], 0.032)
+    const mirrorFace = new THREE.Group()
+    mirrorFace.position.copy(this.mirrorPosition)
+    mirrorFace.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), this.mirrorNormal)
+    this.mirrorMount.add(mirrorFace)
+    box(mirrorFace, '#29382f', 0, 0, 0, 1.02, 0.34, 0.07)
+    this.mirrorSurface = mesh(mirrorFace, new THREE.PlaneGeometry(0.92, 0.29),
+      new THREE.MeshBasicMaterial({ color: '#a9c0ae' }), 0, 0, 0.04)
+    this.detection = new DetectionMarker(s)
     const sign = document.createElement('canvas')
     sign.width = 512
     sign.height = 80
@@ -190,6 +211,21 @@ export class BusScene {
     this.scene.add(p.root)
     return p
   }
+  setMirrorTexture(texture: THREE.Texture) {
+    const surface = this.mirrorSurface.material as THREE.MeshBasicMaterial
+    surface.color.set('#ffffff')
+    surface.map = texture
+    surface.needsUpdate = true
+  }
+  setMirrorVisible(visible: boolean) { this.mirrorMount.visible = visible }
+  markDetection(watcher: Passenger | null) {
+    const head = (watcher ?? this.driver).head
+    this.detection.show(head, this.camera.position)
+    const projected = head.getWorldPosition(new THREE.Vector3()).project(this.camera)
+    return projected.x < 0
+  }
+  clearDetection() { this.detection.clear() }
+  updateDetection(dt: number) { this.detection.update(dt) }
   updateDoors(dt: number, doors: { front: boolean; rear: boolean }) {
     for (const door of ['front', 'rear'] as const) {
       const target = doors[door] ? 1 : 0
@@ -200,8 +236,15 @@ export class BusScene {
   }
   updateDriver(dt: number, checkingMirror: boolean) {
     const f = 1 - Math.exp(-dt * 5)
-    this.driver.head.rotation.x += ((checkingMirror ? -0.18 : 0) - this.driver.head.rotation.x) * f
-    this.driver.head.rotation.y += ((checkingMirror ? -1.15 : 0) - this.driver.head.rotation.y) * f
+    const head = this.driver.head
+    // The driver keeps facing the road. A small tilt and eye movement reach the mirror.
+    head.rotation.x += ((checkingMirror ? -0.18 : 0.10) - head.rotation.x) * f
+    head.rotation.y += ((checkingMirror ? -0.25 : 0) - head.rotation.y) * f
+    if (checkingMirror) this.driver.aimEyesAt(this.mirrorPosition, 0.70, 0.48, f)
+    else this.driver.aimEyes(0, 0.08, 0.70, 0.48, f)
+    const towardMirror = this.mirrorPosition.clone().sub(head.getWorldPosition(new THREE.Vector3()))
+    return reflectedGazeHits(this.driver.gazeDirection(), towardMirror,
+      this.mirrorNormal, EYE.clone().sub(this.mirrorPosition))
   }
   updateEnvironment(dt: number) {
     this.city.offset.x = (this.city.offset.x + dt * 0.012) % 1

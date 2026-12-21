@@ -34,15 +34,15 @@ test('any passenger or mirror gaze catches picking immediately', () => {
   assert.equal(caughtPicking(false, true, true), false)
   assert.equal(caughtPicking(true, false, false), false)
 })
-test('mirror checks have a visible turn before detection', () => {
+test('mirror checks recur and become more frequent with picking', () => {
   const mirror = new MirrorCheckSystem()
   mirror.update(20)
   assert.equal(mirror.active, true)
-  assert.equal(mirror.watching, false)
-  mirror.update(0.6)
-  assert.equal(mirror.watching, true)
   mirror.update(3)
-  assert.equal(mirror.watching, false)
+  assert.equal(mirror.active, false)
+  const faster = new MirrorCheckSystem()
+  faster.update(10, 1000)
+  assert.equal(faster.active, true)
 })
 test('difficulty stages cap and events expire', () => {
   assert.equal(difficulty(59).stage, 0)
@@ -78,4 +78,23 @@ test('gaze timing grows with accumulated picking time', async () => {
   assert.ok(glanceChance('observer', 90) > glanceChance('observer', 0))
   assert.equal(pickingPressure(0), 0)
   assert.ok(pickingPressure(10000) <= 1)
+})
+
+test('gaze detection requires the actual direction to reach the target', async () => {
+  const { gazeHits } = await import('../src/passengers/GazeGeometry.ts')
+  const forward = { x: 0, y: 0, z: 1 }
+  assert.equal(gazeHits(forward, { x: 0, y: 0, z: 5 }), true)
+  assert.equal(gazeHits(forward, { x: 2, y: 0, z: 5 }), false)
+  assert.equal(gazeHits(forward, { x: 0, y: 0, z: -5 }), false)
+  assert.equal(gazeHits(forward, { x: 0, y: 0, z: 0 }), false)
+})
+
+test('driver detects only a gaze reflected toward the player', async () => {
+  const { reflectedGazeHits } = await import('../src/passengers/GazeGeometry.ts')
+  const incident = { x: 0, y: 0, z: -1 }
+  const normal = { x: 0, y: 0, z: 1 }
+  const player = { x: 0, y: 0, z: 1 }
+  assert.equal(reflectedGazeHits(incident, incident, normal, player), true)
+  assert.equal(reflectedGazeHits(player, incident, normal, player), false)
+  assert.equal(reflectedGazeHits(incident, incident, normal, incident), false)
 })

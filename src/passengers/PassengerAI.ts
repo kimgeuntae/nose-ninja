@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { EYE } from '../scene/BusScene'
 import type { Passenger, Persona } from './Passenger'
 import { gazeDelay, glanceChance, pickingPressure } from './GazeTiming'
+import { gazeHits } from './GazeGeometry'
 
 export type GazeState = 'LookingForward' | 'LookingAtPhone' | 'LookingAtBook' | 'LookingOutside' | 'Sleeping' | 'LookingAround' | 'LookingAtPlayer' | 'Suspicious'
 const idleState: Record<Persona, GazeState> = {
@@ -51,12 +52,10 @@ export class PassengerAI {
     const f = 1 - Math.exp(-dt * 5)
     p.head.rotation.y += (yaw - p.head.rotation.y) * f
     p.head.rotation.x += (pitch - p.head.rotation.x) * f
-    // Calculate gaze in world space independently of the camera and input.
-    const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(p.head.getWorldQuaternion(new THREE.Quaternion()))
+    if (effective === 'LookingAtPlayer' || effective === 'Suspicious') p.aimEyesAt(EYE)
+    else p.aimEyes(0, effective === 'LookingAtPhone' || effective === 'LookingAtBook' ? 0.12 : 0)
     const pos = p.head.getWorldPosition(new THREE.Vector3())
-    const toEye = EYE.clone().sub(pos)
-    const distance = toEye.length()
-    const inCone = forward.dot(toEye.normalize()) > Math.cos(0.54)
-    return inCone && distance < 12 && (effective === 'LookingAtPlayer' || effective === 'Suspicious')
+    const toward = EYE.clone().sub(pos)
+    return effective !== 'Sleeping' && toward.length() < 12 && gazeHits(p.gazeDirection(), toward)
   }
 }
