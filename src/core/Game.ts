@@ -152,8 +152,6 @@ export class Game {
       this.renderer.clear()
       this.renderer.render(this.bus.scene, this.bus.camera)
       this.renderer.clearDepth()
-      this.renderer.render(this.bus.mirrorOverlay, this.bus.overlayCamera)
-      this.renderer.clearDepth()
       this.renderer.render(this.hand.scene, this.hand.camera)
     }
     requestAnimationFrame(next => this.frame(next))

@@ -69,13 +69,11 @@ export class BusScene {
   private doorLeaves: { group: THREE.Group; z: number; side: number; door: 'front' | 'rear' }[] = []
   private doorAmount = { front: 0, rear: 0 }
   readonly mirrorCamera = new THREE.PerspectiveCamera(24, 3.2, 0.08, 30)
-  readonly mirrorOverlay = new THREE.Scene()
-  readonly overlayCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100)
   private mirrorSurface: THREE.Mesh
   private mirrorNormal = new THREE.Vector3()
   private mirrorMount = new THREE.Group()
   private driverCheckTime = 0
-  private readonly mirrorPosition = new THREE.Vector3(0, 2.48, -6.55)
+  private readonly mirrorPosition = new THREE.Vector3(0, 2.53, -6.55)
   private detection: DetectionMarker
   constructor() {
     const s = this.scene
@@ -159,13 +157,13 @@ export class BusScene {
     const driverEye = driver.head.getWorldPosition(new THREE.Vector3())
     this.mirrorNormal.copy(driverEye).sub(this.mirrorPosition).normalize()
       .add(EYE.clone().sub(this.mirrorPosition).normalize()).normalize()
-    this.mirrorOverlay.add(this.mirrorMount)
-    this.overlayCamera.position.z = 10
-    this.mirrorOverlay.add(new THREE.HemisphereLight('#fff0d0', '#9caf9e', 2.8))
-    const mirrorLight = new THREE.DirectionalLight('#ffe2aa', 2)
-    mirrorLight.position.set(-2, 3, 4)
-    this.mirrorOverlay.add(mirrorLight)
+    s.add(this.mirrorMount)
+    box(this.mirrorMount, '#34453a', 0, 2.80, -6.55, 0.30, 0.07, 0.22)
+    rod(this.mirrorMount, '#34453a', [0, 2.79, -6.55], [0, 2.62, -6.55], 0.035)
     const mirrorFace = new THREE.Group()
+    mirrorFace.position.copy(this.mirrorPosition)
+    mirrorFace.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), this.mirrorNormal)
+    mirrorFace.scale.set(1.55, 1.35, 1)
     this.mirrorMount.add(mirrorFace)
     box(mirrorFace, '#29382f', 0, 0, 0, 1.10, 0.42, 0.075, 0.065)
     this.mirrorSurface = mesh(mirrorFace, roundedPlane(0.98, 0.32, 0.045),
@@ -257,15 +255,5 @@ export class BusScene {
     // Keep the aisle and side passengers visible on narrower screens.
     this.camera.fov = this.camera.aspect < 1.25 ? 76 : 66
     this.camera.updateProjectionMatrix()
-    this.overlayCamera.left = -width / 2
-    this.overlayCamera.right = width / 2
-    this.overlayCamera.top = height / 2
-    this.overlayCamera.bottom = -height / 2
-    this.overlayCamera.updateProjectionMatrix()
-    const mirrorWidth = Math.min(420, Math.max(190, width * (width < 700 ? 0.52 : 0.30)))
-    const scale = mirrorWidth / 1.1
-    const headerHeight = height <= 680 ? 50 : 64
-    this.mirrorMount.scale.set(scale, scale, 1)
-    this.mirrorMount.position.set(0, height / 2 - headerHeight - 9 - 0.42 * scale / 2, 0)
   }
 }
