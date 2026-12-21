@@ -1,13 +1,15 @@
 import * as THREE from 'three'
 import { material, oval, rod } from '../scene/geometry'
 import { foregroundLayout } from './ForegroundLayout'
+import { PickingMotion } from './PickingMotion'
 
 export class HandController {
   readonly scene = new THREE.Scene()
   readonly camera = new THREE.PerspectiveCamera(66, 1, 0.01, 5)
   private rig = new THREE.Group()
   private hand = new THREE.Group()
-  private amount = 0
+  private motion = new PickingMotion()
+  get contact() { return this.motion.contact }
   private phase = 0
   constructor() {
     this.scene.add(new THREE.HemisphereLight('#ffe6c4', '#bb9078', 2.4))
@@ -63,6 +65,7 @@ export class HandController {
     rod(this.hand, skin, [0.11, -0.13, 0.02], [0.14, -0.29, 0.02], 0.055)
     oval(this.hand, '#586d66', 0.15, -0.30, 0.02, 0.072, 0.08, 0.066)
     this.hand.position.z = -0.66
+    this.hand.position.set(0.29, -0.90, -0.66)
   }
   resize(aspect: number, height: number, footerHeight: number) {
     // Keep the foreground at a consistent screen position on every viewport.
@@ -74,11 +77,8 @@ export class HandController {
     this.rig.position.y = layout.offsetY
   }
   update(dt: number, picking: boolean, urgent: boolean) {
-    const target = picking ? 1 : 0
-    const speed = picking ? 3.8 : urgent ? 11 : 4.5
-    this.amount += (target - this.amount) * Math.min(1, dt * speed)
+    const a = this.motion.update(dt, picking, urgent)
     this.phase += dt * 9
-    const a = this.amount
     // The fingertip reaches the right nostril, then makes short circular strokes.
     const strokeX = Math.sin(this.phase) * 0.006 * a
     const strokeY = Math.cos(this.phase) * 0.005 * a

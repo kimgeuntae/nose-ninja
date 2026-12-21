@@ -60,14 +60,6 @@ function seat(parent: THREE.Object3D, x: number, z: number, yaw: number) {
   rod(g, rail, [-0.25, 1.31, -0.29], [0.25, 1.31, -0.29], 0.025)
 }
 
-export const initialSpecs: PassengerSpec[] = [
-  { x: -1.48, z: 1.2, yaw: 1.05, persona: 'phone', pose: 'seated', skin: '#b97854', coat: '#a35a42', hair: '#302824', style: 1 },
-  { x: 1.48, z: -0.25, yaw: -1.10, persona: 'book', pose: 'seated', skin: '#e1a47c', coat: '#526b88', hair: '#48352a', style: 2 },
-  { x: -1.48, z: -3.2, yaw: 0.85, persona: 'sleepy', pose: 'seated', skin: '#dca17b', coat: '#c1974d', hair: '#c1b3a1', style: 2 },
-  { x: 1.48, z: -3.2, yaw: -1.1, persona: 'observer', pose: 'seated', skin: '#986044', coat: '#7d5968', hair: '#302725', style: 0 },
-  { x: -1.48, z: -1.7, yaw: 1.05, persona: 'skeptic', pose: 'seated', skin: '#d39469', coat: '#47766c', hair: '#37302a', style: 1 },
-]
-
 export class BusScene {
   readonly scene = new THREE.Scene()
   readonly camera = new THREE.PerspectiveCamera(66, 1, 0.08, 65)
@@ -77,9 +69,12 @@ export class BusScene {
   private doorLeaves: { group: THREE.Group; z: number; side: number; door: 'front' | 'rear' }[] = []
   private doorAmount = { front: 0, rear: 0 }
   readonly mirrorCamera = new THREE.PerspectiveCamera(24, 3.2, 0.08, 30)
+  readonly mirrorOverlay = new THREE.Scene()
+  readonly overlayCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100)
   private mirrorSurface: THREE.Mesh
   private mirrorNormal = new THREE.Vector3()
   private mirrorMount = new THREE.Group()
+  private driverCheckTime = 0
   private readonly mirrorPosition = new THREE.Vector3(0, 2.48, -6.55)
   private detection: DetectionMarker
   constructor() {
@@ -164,11 +159,13 @@ export class BusScene {
     const driverEye = driver.head.getWorldPosition(new THREE.Vector3())
     this.mirrorNormal.copy(driverEye).sub(this.mirrorPosition).normalize()
       .add(EYE.clone().sub(this.mirrorPosition).normalize()).normalize()
-    s.add(this.mirrorMount)
-    rod(this.mirrorMount, '#34453a', [0, 2.82, -6.55], [0, 2.60, -6.55], 0.032)
+    this.mirrorOverlay.add(this.mirrorMount)
+    this.overlayCamera.position.z = 10
+    this.mirrorOverlay.add(new THREE.HemisphereLight('#fff0d0', '#9caf9e', 2.8))
+    const mirrorLight = new THREE.DirectionalLight('#ffe2aa', 2)
+    mirrorLight.position.set(-2, 3, 4)
+    this.mirrorOverlay.add(mirrorLight)
     const mirrorFace = new THREE.Group()
-    mirrorFace.position.copy(this.mirrorPosition)
-    mirrorFace.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), this.mirrorNormal)
     this.mirrorMount.add(mirrorFace)
     box(mirrorFace, '#29382f', 0, 0, 0, 1.10, 0.42, 0.075, 0.065)
     this.mirrorSurface = mesh(mirrorFace, roundedPlane(0.98, 0.32, 0.045),
@@ -235,12 +232,18 @@ export class BusScene {
       leaf.group.position.z = leaf.z + leaf.side * 0.54 * this.doorAmount[leaf.door]
   }
   updateDriver(dt: number, checkingMirror: boolean) {
-    const f = 1 - Math.exp(-dt * 5)
+    this.driverCheckTime = checkingMirror ? this.driverCheckTime + dt : 0
+    const f = 1 - Math.exp(-dt * 6)
     const head = this.driver.head
-    // The driver keeps facing the road. A small tilt and eye movement reach the mirror.
-    head.rotation.x += ((checkingMirror ? -0.18 : 0.24) - head.rotation.x) * f
-    head.rotation.y += ((checkingMirror ? -0.25 : 0) - head.rotation.y) * f
-    if (checkingMirror) this.driver.aimEyesAt(this.mirrorPosition, 0.70, 0.48, f)
+    // Dip toward the road first, then lift the chin toward the mirror without turning around.
+    const preparing = checkingMirror && this.driverCheckTime < 0.18
+    const checking = checkingMirror && !preparing
+    const lift = checking ? Math.exp(-(this.driverCheckTime - 0.18) * 5) * 0.12 : 0
+    const pitch = checking ? -0.48 - lift : preparing ? 0.48 : 0.34
+    const yaw = checking ? -0.48 : 0
+    head.rotation.x += (pitch - head.rotation.x) * f
+    head.rotation.y += (yaw - head.rotation.y) * f
+    if (checking) this.driver.aimEyesAt(this.mirrorPosition, 0.70, 0.48, f)
     else this.driver.aimEyes(0, 0.14, 0.70, 0.48, f)
     const towardMirror = this.mirrorPosition.clone().sub(head.getWorldPosition(new THREE.Vector3()))
     return reflectedGazeHits(this.driver.gazeDirection(), towardMirror,
@@ -254,5 +257,15 @@ export class BusScene {
     // Keep the aisle and side passengers visible on narrower screens.
     this.camera.fov = this.camera.aspect < 1.25 ? 76 : 66
     this.camera.updateProjectionMatrix()
+    this.overlayCamera.left = -width / 2
+    this.overlayCamera.right = width / 2
+    this.overlayCamera.top = height / 2
+    this.overlayCamera.bottom = -height / 2
+    this.overlayCamera.updateProjectionMatrix()
+    const mirrorWidth = Math.min(420, Math.max(190, width * (width < 700 ? 0.52 : 0.30)))
+    const scale = mirrorWidth / 1.1
+    const headerHeight = height <= 680 ? 50 : 64
+    this.mirrorMount.scale.set(scale, scale, 1)
+    this.mirrorMount.position.set(0, height / 2 - headerHeight - 9 - 0.42 * scale / 2, 0)
   }
 }

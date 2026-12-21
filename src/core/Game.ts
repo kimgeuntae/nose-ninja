@@ -82,7 +82,7 @@ export class Game {
     this.mirrorCheck = new MirrorCheckSystem()
     this.mirrorClock = 1
     this.events = new EventSystem()
-    this.passengers.reset()
+    if (this.state === 'over') this.passengers.reset()
     this.bus.clearDetection()
     this.input.reset()
     this.wasPicking = false
@@ -109,10 +109,11 @@ export class Game {
     const dt = this.last ? Math.min(0.05, Math.max(0, (t - this.last) / 1000)) : 0
     this.last = t
     if (!document.hidden) {
-      const picking = this.state === 'playing' && this.input.picking
+      const requested = this.state === 'playing' && this.input.picking
       this.bus.updateEnvironment(dt)
       this.bus.updateDetection(dt)
-      this.hand.update(dt, picking, this.input.urgent)
+      this.hand.update(dt, requested, this.input.urgent)
+      const picking = this.state === 'playing' && this.hand.contact
       if (this.state === 'playing') {
         this.timer.update(dt, picking)
         this.mirrorCheck.update(dt, this.timer.stats.picking)
@@ -139,7 +140,7 @@ export class Game {
       }
       this.bus.updateDoors(dt, this.passengers.doors)
       this.mirrorClock += dt
-      if (this.mirrorClock >= (this.mirrorCheck.active ? 0.12 : 0.4)) {
+      if (this.mirrorClock >= (this.mirrorCheck.active ? 0.06 : 0.4)) {
         this.mirrorClock = 0
         this.bus.setMirrorVisible(false)
         this.renderer.setRenderTarget(this.mirrorTarget)
@@ -150,6 +151,8 @@ export class Game {
       }
       this.renderer.clear()
       this.renderer.render(this.bus.scene, this.bus.camera)
+      this.renderer.clearDepth()
+      this.renderer.render(this.bus.mirrorOverlay, this.bus.overlayCamera)
       this.renderer.clearDepth()
       this.renderer.render(this.hand.scene, this.hand.camera)
     }

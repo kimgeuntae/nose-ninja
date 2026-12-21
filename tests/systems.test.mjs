@@ -72,12 +72,53 @@ test('boarding fills every seat before assigning standing places', async () => {
 })
 
 test('gaze timing grows with accumulated picking time', async () => {
-  const { gazeDelay, glanceChance, pickingPressure } = await import('../src/passengers/GazeTiming.ts')
-  assert.notEqual(gazeDelay('phone', true, 0, () => 0.5), gazeDelay('book', true, 0, () => 0.5))
-  assert.ok(gazeDelay('sleepy', false, 0, () => 0.5) > gazeDelay('sleepy', false, 90, () => 0.5))
-  assert.ok(glanceChance('observer', 90) > glanceChance('observer', 0))
+  const { createAttention, gazeDelay, glanceChance, pickingPressure } = await import('../src/passengers/GazeTiming.ts')
+  const quiet = createAttention(() => 0), alert = createAttention(() => 0.99)
+  assert.notEqual(gazeDelay(quiet, true, 0, () => 0.5), gazeDelay(alert, true, 0, () => 0.5))
+  assert.ok(gazeDelay(quiet, false, 0, () => 0.5) > gazeDelay(quiet, false, 90, () => 0.5))
+  assert.ok(glanceChance(quiet, 90) > glanceChance(quiet, 0))
   assert.equal(pickingPressure(0), 0)
   assert.ok(pickingPressure(10000) <= 1)
+})
+
+test('picking begins only when the fingertip reaches the nose', async () => {
+  const { PickingMotion } = await import('../src/player/PickingMotion.ts')
+  const motion = new PickingMotion()
+  motion.update(0.05, true, false)
+  assert.equal(motion.contact, false)
+  for (let i = 0; i < 30; i++) motion.update(0.05, true, false)
+  assert.equal(motion.contact, true)
+  motion.update(0.05, false, true)
+  assert.equal(motion.contact, false)
+  const tap = new PickingMotion()
+  tap.update(0.05, true, false)
+  for (let i = 0; i < 20; i++) tap.update(0.05, false, false)
+  assert.equal(tap.contact, false)
+})
+
+test('initial passengers vary in count, location and appearance', async () => {
+  const { initialPopulation, makePassenger } = await import('../src/passengers/Population.ts')
+  const populations = Array.from({ length: 50 }, (_, index) => {
+    let seed = (index + 1) * 7919
+    return initialPopulation(() => {
+      seed = (seed * 1664525 + 1013904223) >>> 0
+      return seed / 4294967296
+    })
+  })
+  assert.ok(new Set(populations.map(p => p.length)).size > 1)
+  assert.ok(new Set(populations.map(p => p.map(r => r.place.id).join(','))).size > 1)
+  for (const population of populations) {
+    assert.ok(population.length >= 3 && population.length <= 7)
+    assert.equal(new Set(population.map(r => r.place.id)).size, population.length)
+    assert.equal(new Set(population.map(r => r.spec.appearanceId)).size, population.length)
+  }
+  const place = populations[0][0].place
+  let values = [0, 0]
+  const first = makePassenger(place, new Set(), () => values.shift())
+  values = [0, 0.99]
+  const second = makePassenger(place, new Set(), () => values.shift())
+  assert.equal(first.appearanceId, second.appearanceId)
+  assert.notEqual(first.persona, second.persona)
 })
 
 test('gaze detection requires the actual direction to reach the target', async () => {
