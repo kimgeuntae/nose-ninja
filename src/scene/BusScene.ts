@@ -5,6 +5,7 @@ import { seatPlaces } from '../passengers/Seating'
 import { DetectionMarker } from './DetectionMarker'
 import { reflectedGazeHits } from '../passengers/GazeGeometry'
 import { mirrorPose } from '../systems/EventSystem'
+import { busPoles } from './BusPoles'
 
 export const EYE = new THREE.Vector3(0, 1.63, 4.8)
 const rail = '#d8a64b', frame = '#3d554d', trim = '#768b79'
@@ -118,9 +119,9 @@ export class BusScene {
           box(s, frame, side * 2.22, 1.89, z, 0.19, 1.72, 0.12)
       }
       rod(s, rail, [side * 0.91, 2.52, -6.7], [side * 0.91, 2.52, 5.7], 0.042)
-      for (const z of [-5.6, -2.0, 1.7, 5.1]) {
-        rod(s, rail, [side * 0.92, 0.06, z], [side * 0.92, 2.75, z], 0.033)
-        oval(s, '#a48342', side * 0.92, 0.07, z, 0.09, 0.035, 0.09)
+      for (const { x, z } of busPoles.filter(pole => Math.sign(pole.x) === side)) {
+        rod(s, rail, [x, 0.06, z], [x, 2.75, z], 0.033)
+        oval(s, '#a48342', x, 0.07, z, 0.09, 0.035, 0.09)
       }
       for (let z = -5.8; z < 5; z += 1.15) {
         rod(s, '#4d5545', [side * 0.91, 2.51, z], [side * 0.91, 2.31, z], 0.018)

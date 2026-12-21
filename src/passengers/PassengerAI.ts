@@ -3,6 +3,7 @@ import { EYE } from '../scene/BusScene'
 import type { Passenger, Persona } from './Passenger'
 import { createAttention, gazeDelay, glanceChance, pickingPressure, type AttentionProfile } from './GazeTiming'
 import { gazeHits } from './GazeGeometry'
+import { poleBlocksSight } from '../scene/BusPoles'
 
 export type GazeState = 'LookingForward' | 'LookingAtPhone' | 'LookingAtBook' | 'LookingOutside' | 'Sleeping' | 'LookingAround' | 'LookingAtPlayer' | 'Suspicious'
 const idleState: Record<Persona, GazeState> = {
@@ -16,6 +17,8 @@ export class PassengerAI {
   private attention: AttentionProfile = createAttention()
   private phase = Math.random() * 6
   private lastPressureScale = 1
+  private lean = 0
+  private leanSide = 0
   private passenger: Passenger
   constructor(passenger: Passenger) {
     this.passenger = passenger
@@ -41,6 +44,22 @@ export class PassengerAI {
     const effective = eventId === 'wake' && p.spec.persona === 'sleepy' ? 'LookingForward' : this.state
     if (eventId === 'selfie' && p.spec.persona === 'phone') this.state = 'LookingAtPhone'
     p.phone.rotation.x = eventId === 'selfie' ? -0.8 : 0
+    const wantsLook = effective === 'LookingAtPlayer' || effective === 'Suspicious'
+    p.setLean(0)
+    const headPosition = () => p.head.getWorldPosition(new THREE.Vector3())
+    if (wantsLook && poleBlocksSight(headPosition(), EYE)) {
+      // Test both sides of the pole and keep the chosen side during the glance.
+      if (!this.leanSide) {
+        p.setLean(1)
+        const rightClear = !poleBlocksSight(headPosition(), EYE)
+        p.setLean(-1)
+        const leftClear = !poleBlocksSight(headPosition(), EYE)
+        this.leanSide = rightClear && !leftClear ? 1 : leftClear && !rightClear ? -1 : (this.phase < 3 ? 1 : -1)
+      }
+    } else this.leanSide = 0
+    const leanTarget = wantsLook ? this.leanSide : 0
+    this.lean += (leanTarget - this.lean) * (1 - Math.exp(-dt * 5))
+    p.setLean(this.lean)
     const worldYaw = Math.atan2(EYE.x - p.root.position.x, EYE.z - p.root.position.z)
     let yaw = 0, pitch = 0
     if (effective === 'LookingAtPlayer' || effective === 'Suspicious') {
@@ -62,6 +81,6 @@ export class PassengerAI {
     const p = this.passenger
     const pos = p.head.getWorldPosition(new THREE.Vector3())
     const toward = EYE.clone().sub(pos)
-    return toward.length() < 12 && gazeHits(p.gazeDirection(), toward)
+    return toward.length() < 12 && !poleBlocksSight(pos, EYE) && gazeHits(p.gazeDirection(), toward)
   }
 }

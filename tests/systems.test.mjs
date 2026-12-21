@@ -159,3 +159,11 @@ test('foreground remains above the controls across viewport sizes', async () => 
     assert.ok(layout.scale > 0)
   }
 })
+
+test('a passenger must lean clear of a pole before seeing the player', async () => {
+  const { poleBlocksSight } = await import('../src/scene/BusPoles.ts')
+  const player = { x: 0, y: 1.63, z: 2 }
+  assert.equal(poleBlocksSight({ x: 1.84, y: 1.5, z: -6 }, player), true)
+  assert.equal(poleBlocksSight({ x: 1.3, y: 1.5, z: -6 }, player), false)
+  assert.equal(poleBlocksSight({ x: 1.84, y: 3, z: -6 }, { x: 0, y: 3, z: 2 }), false)
+})

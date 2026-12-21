@@ -35,6 +35,7 @@ export class Passenger {
   readonly book = new THREE.Group()
   readonly body = new THREE.Group()
   private upper = new THREE.Group()
+  private shoulderHeight = 0
   private pupils: THREE.Mesh[] = []
   private eyeYaw = 0
   private eyePitch = 0
@@ -143,10 +144,21 @@ export class Passenger {
       .applyQuaternion(this.head.getWorldQuaternion(new THREE.Quaternion()))
   }
 
+  setLean(side: number) {
+    const hip = this.hips.position.y
+    this.upper.rotation.set(Math.abs(side) * 0.20, 0, -side * 0.80)
+    const offset = new THREE.Vector3(0, this.shoulderHeight - hip, 0)
+      .applyQuaternion(this.upper.quaternion)
+    this.upper.position.copy(offset)
+    this.upper.position.y += hip
+  }
+
   setPose(seated: number, walkPhase?: number) {
     const hip = 0.91 - 0.19 * seated
     const shoulder = 1.48 - 0.35 * seated
-    this.upper.position.y = shoulder
+    this.shoulderHeight = shoulder
+    this.upper.rotation.set(0, 0, 0)
+    this.upper.position.set(0, shoulder, 0)
     this.hips.position.y = hip
     this.torso.position.y = (hip - shoulder) / 2
     this.torso.scale.y = (shoulder - hip) / 2 + 0.14
