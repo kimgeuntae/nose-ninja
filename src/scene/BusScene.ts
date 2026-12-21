@@ -1,0 +1,184 @@
+import * as THREE from 'three'
+import { box, mesh, oval, ring, rod } from './geometry'
+import { Passenger, type PassengerSpec } from '../passengers/Passenger'
+
+export const EYE = new THREE.Vector3(0, 1.63, 4.8)
+const rail = '#d8a64b', frame = '#3d554d', trim = '#768b79'
+
+function cityTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas')
+  canvas.width = 1024
+  canvas.height = 384
+  const c = canvas.getContext('2d')!
+  const sky = c.createLinearGradient(0, 0, 0, 384)
+  sky.addColorStop(0, '#91c8c2')
+  sky.addColorStop(0.65, '#e8d8ac')
+  sky.addColorStop(1, '#9ea99a')
+  c.fillStyle = sky
+  c.fillRect(0, 0, 1024, 384)
+  let seed = 37
+  const random = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646 }
+  for (let layer = 0; layer < 2; layer++) {
+    let x = -20
+    while (x < 1024) {
+      const w = 38 + random() * 62, h = 45 + random() * (layer ? 110 : 160)
+      const y = 294 - h + layer * 24
+      c.fillStyle = (layer ? ['#8a9e8b', '#b7a387', '#799790', '#c1ad8d'] : ['#a9b8a6', '#a3b6ad', '#bfc5af'])[Math.floor(random() * (layer ? 4 : 3))]
+      c.fillRect(x, y, w - 3, h + 35)
+      c.fillStyle = 'rgba(239,224,184,.52)'
+      for (let xx = x + 7; xx < x + w - 8; xx += 13)
+        for (let yy = y + 11; yy < y + h - 4; yy += 17) c.fillRect(xx, yy, 5, 8)
+      x += w
+    }
+  }
+  c.fillStyle = '#89968a'
+  c.fillRect(0, 319, 1024, 65)
+  c.fillStyle = '#d2c6a3'
+  c.fillRect(0, 327, 1024, 5)
+  for (let x = 0; x < 1024; x += 72) c.fillRect(x, 361, 34, 3)
+  const t = new THREE.CanvasTexture(canvas)
+  t.colorSpace = THREE.SRGBColorSpace
+  t.wrapS = THREE.RepeatWrapping
+  return t
+}
+
+function seat(parent: THREE.Object3D, x: number, z: number, yaw: number) {
+  const g = new THREE.Group()
+  g.position.set(x, 0, z)
+  g.rotation.y = yaw
+  parent.add(g)
+  rod(g, '#65736a', [0, 0.08, 0], [0, 0.56, 0], 0.055)
+  box(g, '#334a43', 0, 0.55, 0, 0.66, 0.13, 0.62)
+  box(g, '#527c67', 0, 0.63, 0.015, 0.62, 0.14, 0.57, 0.09)
+  const back = box(g, '#365849', 0, 0.98, -0.27, 0.68, 0.71, 0.15, 0.09)
+  back.rotation.x = -0.10
+  const pad = box(g, '#648c72', 0, 1.0, -0.17, 0.57, 0.57, 0.12, 0.08)
+  pad.rotation.x = -0.10
+  rod(g, rail, [-0.25, 1.31, -0.29], [0.25, 1.31, -0.29], 0.025)
+}
+
+export const initialSpecs: PassengerSpec[] = [
+  { x: -1.48, z: 1.2, yaw: 1.05, persona: 'phone', pose: 'seated', skin: '#b97854', coat: '#a35a42', hair: '#302824', style: 1 },
+  { x: 1.48, z: -0.25, yaw: -1.10, persona: 'window', pose: 'seated', skin: '#e1a47c', coat: '#526b88', hair: '#48352a', style: 2 },
+  { x: -1.48, z: -3.2, yaw: 0.85, persona: 'sleepy', pose: 'seated', skin: '#dca17b', coat: '#c1974d', hair: '#c1b3a1', style: 2 },
+  { x: 0.64, z: -2.6, yaw: -0.45, persona: 'observer', pose: 'standing', skin: '#986044', coat: '#7d5968', hair: '#302725', style: 0 },
+  { x: -0.65, z: -5.05, yaw: 0.35, persona: 'skeptic', pose: 'standing', skin: '#d39469', coat: '#47766c', hair: '#37302a', style: 1 },
+]
+
+export class BusScene {
+  readonly scene = new THREE.Scene()
+  readonly camera = new THREE.PerspectiveCamera(66, 1, 0.08, 65)
+  readonly passengers: Passenger[] = []
+  private city: THREE.CanvasTexture
+  private driver: Passenger
+  constructor() {
+    const s = this.scene
+    s.background = new THREE.Color('#b8c6ad')
+    this.camera.position.copy(EYE)
+    this.camera.lookAt(0, 1.46, -5)
+    s.add(new THREE.HemisphereLight('#fff0d0', '#9caf9e', 2.15))
+    const sun = new THREE.DirectionalLight('#ffe2aa', 2.35)
+    sun.position.set(-5, 6, 1)
+    s.add(sun)
+    const fill = new THREE.DirectionalLight('#b2dedc', 0.7)
+    fill.position.set(3, 2, -5)
+    s.add(fill)
+    this.city = cityTexture()
+    const glassView = new THREE.MeshBasicMaterial({ map: this.city, side: THREE.DoubleSide })
+    box(s, '#424e43', 0, -0.10, -0.6, 4.65, 0.20, 13.1)
+    box(s, '#596358', 0, 0.005, -0.7, 1.34, 0.025, 12.8)
+    for (const side of [-1, 1]) {
+      box(s, rail, side * 0.69, 0.025, -0.6, 0.035, 0.025, 12.8)
+      box(s, '#788875', side * 2.24, 0.51, -0.6, 0.16, 1.03, 13)
+      box(s, frame, side * 2.23, 1.04, -0.6, 0.20, 0.12, 13)
+      box(s, frame, side * 2.23, 2.73, -0.6, 0.20, 0.19, 13)
+      for (let z = -6.9; z < 5.8; z += 2.12) {
+        const panel = mesh(s, new THREE.PlaneGeometry(1.98, 1.57), glassView, side * 2.24, 1.89, z + 1.06)
+        panel.rotation.y = Math.PI / 2
+        box(s, frame, side * 2.22, 1.89, z, 0.19, 1.72, 0.12)
+        box(s, '#9caa91', side * 2.18, 2.33, z + 1.06, 0.055, 0.035, 1.98)
+        box(s, '#9eaa91', side * 2.12, 0.78, z + 1.06, 0.04, 0.045, 1.84)
+      }
+      rod(s, rail, [side * 0.91, 2.52, -6.7], [side * 0.91, 2.52, 5.7], 0.042)
+      for (const z of [-5.6, -2.0, 1.7, 5.1]) {
+        rod(s, rail, [side * 0.92, 0.06, z], [side * 0.92, 2.75, z], 0.033)
+        oval(s, '#a48342', side * 0.92, 0.07, z, 0.09, 0.035, 0.09)
+      }
+      for (let z = -5.8; z < 5; z += 1.15) {
+        rod(s, '#4d5545', [side * 0.91, 2.51, z], [side * 0.91, 2.31, z], 0.018)
+        const handle = ring(s, rail, side * 0.91, 2.23, z, 0.085, 0.018)
+        handle.scale.y = 1.25
+      }
+    }
+    box(s, '#aeb49b', 0, 2.91, -0.6, 4.62, 0.18, 13.1)
+    for (const side of [-1, 1]) {
+      box(s, '#728573', side * 1.62, 2.78, -0.6, 0.55, 0.12, 13)
+      const lightMat = new THREE.MeshStandardMaterial({ color: '#fff0c2', emissive: '#ffd793', emissiveIntensity: 0.55 })
+      for (let z = -6; z < 5; z += 2.1)
+        mesh(s, new THREE.BoxGeometry(0.20, 0.028, 1.65), lightMat, side * 1.35, 2.78, z)
+    }
+    // Front bulkhead and windshield.
+    box(s, frame, 0, 0.65, -7.05, 4.5, 1.3, 0.18)
+    const windshield = mesh(s, new THREE.PlaneGeometry(4.20, 1.48), glassView, 0, 1.98, -6.94)
+    windshield.rotation.y = 0
+    box(s, frame, 0, 2.73, -7.0, 4.5, 0.18, 0.22)
+    box(s, frame, 0, 1.98, -6.90, 0.075, 1.48, 0.09)
+    box(s, '#35473f', -1.35, 1.04, -6.35, 1.52, 0.31, 0.75, 0.12)
+    const wheel = ring(s, '#28362f', -1.35, 1.25, -5.99, 0.24, 0.028)
+    wheel.rotation.x = -0.65
+    seat(s, -1.38, -5.65, Math.PI)
+    const driver = new Passenger({ x: -1.38, z: -5.65, yaw: Math.PI, persona: 'observer', pose: 'seated', skin: '#ab7757', coat: '#34495b', hair: '#3e3029', style: 0 })
+    this.driver = driver
+    s.add(driver.root)
+    // Rear-view mirror and destination display.
+    rod(s, '#45564b', [-1.05, 2.72, -6.75], [-1.05, 2.40, -6.55], 0.028)
+    box(s, '#304239', -1.05, 2.37, -6.50, 0.48, 0.17, 0.075, 0.05)
+    box(s, '#a9c0ae', -1.05, 2.37, -6.455, 0.40, 0.115, 0.015, 0.03)
+    const sign = document.createElement('canvas')
+    sign.width = 512
+    sign.height = 80
+    const ctx = sign.getContext('2d')!
+    ctx.fillStyle = '#26372c'
+    ctx.fillRect(0, 0, 512, 80)
+    ctx.fillStyle = '#e5b867'
+    ctx.font = 'bold 43px monospace'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText('09  CITY LOOP', 256, 42)
+    const signTexture = new THREE.CanvasTexture(sign)
+    signTexture.colorSpace = THREE.SRGBColorSpace
+    mesh(s, new THREE.PlaneGeometry(1.42, 0.22), new THREE.MeshBasicMaterial({ map: signTexture }), 0.73, 2.53, -6.80)
+    // Door frames at the front and rear of the right side.
+    for (const z of [-6.12, 2.96]) {
+      for (const edge of [-0.55, 0, 0.55])
+        box(s, '#465a4d', 2.12, 1.34, z + edge, 0.075, 2.62, 0.045)
+      box(s, rail, 2.08, 1.18, z - 0.08, 0.07, 0.38, 0.035)
+      box(s, rail, 2.08, 1.18, z + 0.08, 0.07, 0.38, 0.035)
+    }
+    // Side-facing seats keep faces and the aisle visible from the fixed seat.
+    for (const side of [-1, 1]) {
+      for (const z of [3.05, 1.2, -0.25, -1.7, -3.2, -4.65]) {
+        seat(s, side * 1.72, z, side === -1 ? 1.05 : -1.05)
+      }
+    }
+  }
+  addPassenger(spec: PassengerSpec) {
+    const p = new Passenger(spec)
+    this.passengers.push(p)
+    this.scene.add(p.root)
+    return p
+  }
+  updateDriver(dt: number, checkingMirror: boolean) {
+    const target = checkingMirror ? 1.65 : 0
+    this.driver.head.rotation.y += (target - this.driver.head.rotation.y) * (1 - Math.exp(-dt * 3))
+  }
+  updateEnvironment(dt: number) {
+    this.city.offset.x = (this.city.offset.x + dt * 0.012) % 1
+  }
+  resize(width: number, height: number) {
+    this.camera.aspect = width / height
+    // Keep the aisle and side passengers visible on narrower screens.
+    this.camera.fov = this.camera.aspect < 1.25 ? 76 : 66
+    this.camera.updateProjectionMatrix()
+  }
+}

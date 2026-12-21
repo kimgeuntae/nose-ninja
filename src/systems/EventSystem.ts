@@ -1,0 +1,25 @@
+export interface BusEvent { id: string; label: string; message: string; duration: number; distraction: boolean }
+const events: BusEvent[] = [
+  { id: 'selfie', label: '셀카 촬영', message: '셀카 촬영 중! 승객들의 시선이 잠시 분산됩니다.', duration: 7, distraction: true },
+  { id: 'wake', label: '깜짝 기상', message: '졸던 승객이 깨어났습니다. 조심하세요!', duration: 6, distraction: false },
+  { id: 'brake', label: '급정거', message: '버스가 급정거합니다. 승객들이 균형을 잡고 있습니다.', duration: 5, distraction: true },
+  { id: 'mirror', label: '백미러 확인', message: '기사님이 백미러를 확인합니다!', duration: 6, distraction: false },
+]
+export class EventSystem {
+  current: BusEvent | null = null
+  private remaining = 0
+  private wait = 14
+  private index = 0
+  update(dt: number, interval: number) {
+    if (this.current) {
+      this.remaining -= dt
+      if (this.remaining <= 0) { this.current = null; this.wait = interval }
+    } else {
+      this.wait -= dt
+      if (this.wait <= 0) {
+        this.current = events[this.index++ % events.length]
+        this.remaining = this.current.duration
+      }
+    }
+  }
+}

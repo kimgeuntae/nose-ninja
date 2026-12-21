@@ -1,0 +1,22 @@
+{
+  "name": "nose-ninja",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/vite.mjs --host 0.0.0.0",
+    "build": "tsc --noEmit && node scripts/vite.mjs build",
+    "preview": "node scripts/vite.mjs preview --host 0.0.0.0",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@rolldown/binding-wasm32-wasi": "1.5.1",
+    "@types/three": "^0.187.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4"
+  },
+  "packageManager": "pnpm@11.25.0"
+}
