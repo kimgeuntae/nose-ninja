@@ -117,7 +117,7 @@ export class Game {
       if (this.state === 'playing') {
         this.timer.update(dt, picking)
         this.mirrorCheck.update(dt, this.timer.stats.picking)
-        const driverWatching = this.bus.updateDriver(dt, this.mirrorCheck.active)
+        const driverWatching = this.bus.updateDriver(dt, this.mirrorCheck.active, this.mirrorCheck.elapsed)
         const d = difficulty(this.timer.stats.elapsed)
         this.events.update(dt, d.eventInterval)
         const eventId = this.events.current?.id

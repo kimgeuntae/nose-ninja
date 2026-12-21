@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PickingTimeSystem, caughtPicking, difficulty, mergeBest, formatTime } from '../src/systems/RunSystems.ts'
 import { PlayerController } from '../src/player/PlayerController.ts'
-import { EventSystem, MirrorCheckSystem } from '../src/systems/EventSystem.ts'
+import { EventSystem, MirrorCheckSystem, mirrorPose, MIRROR_CHECK_DURATION } from '../src/systems/EventSystem.ts'
 
 test('both inputs share picking and emergency dodge requires release', () => {
   const input = new PlayerController()
@@ -38,11 +38,20 @@ test('mirror checks recur and become more frequent with picking', () => {
   const mirror = new MirrorCheckSystem()
   mirror.update(20)
   assert.equal(mirror.active, true)
-  mirror.update(3)
+  mirror.update(MIRROR_CHECK_DURATION + 0.1)
   assert.equal(mirror.active, false)
   const faster = new MirrorCheckSystem()
   faster.update(10, 1000)
   assert.equal(faster.active, true)
+})
+test('driver can catch only during the fully raised mirror hold', () => {
+  assert.deepEqual(mirrorPose(0), { lift: 0, ready: false })
+  assert.ok(mirrorPose(0.7).lift > 0 && mirrorPose(0.7).lift < 1)
+  assert.equal(mirrorPose(0.7).ready, false)
+  assert.deepEqual(mirrorPose(1.5), { lift: 1, ready: true })
+  assert.deepEqual(mirrorPose(3.5), { lift: 1, ready: true })
+  assert.equal(mirrorPose(4).ready, false)
+  assert.equal(mirrorPose(MIRROR_CHECK_DURATION).lift, 0)
 })
 test('difficulty stages cap and events expire', () => {
   assert.equal(difficulty(59).stage, 0)

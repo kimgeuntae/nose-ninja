@@ -4,6 +4,7 @@ import { Passenger, type PassengerSpec } from '../passengers/Passenger'
 import { seatPlaces } from '../passengers/Seating'
 import { DetectionMarker } from './DetectionMarker'
 import { reflectedGazeHits } from '../passengers/GazeGeometry'
+import { mirrorPose } from '../systems/EventSystem'
 
 export const EYE = new THREE.Vector3(0, 1.63, 4.8)
 const rail = '#d8a64b', frame = '#3d554d', trim = '#768b79'
@@ -72,7 +73,6 @@ export class BusScene {
   private mirrorSurface: THREE.Mesh
   private mirrorNormal = new THREE.Vector3()
   private mirrorMount = new THREE.Group()
-  private driverCheckTime = 0
   private readonly mirrorPosition = new THREE.Vector3(0, 2.53, -6.55)
   private detection: DetectionMarker
   constructor() {
@@ -232,22 +232,19 @@ export class BusScene {
     for (const leaf of this.doorLeaves)
       leaf.group.position.z = leaf.z + leaf.side * 0.54 * this.doorAmount[leaf.door]
   }
-  updateDriver(dt: number, checkingMirror: boolean) {
-    this.driverCheckTime = checkingMirror ? this.driverCheckTime + dt : 0
+  updateDriver(dt: number, checkingMirror: boolean, elapsed = 0) {
     const f = 1 - Math.exp(-dt * 6)
     const head = this.driver.head
-    // Dip toward the road first, then lift the chin toward the mirror without turning around.
-    const preparing = checkingMirror && this.driverCheckTime < 0.18
-    const checking = checkingMirror && !preparing
-    const lift = checking ? Math.exp(-(this.driverCheckTime - 0.18) * 5) * 0.12 : 0
-    const pitch = checking ? -0.48 - lift : preparing ? 0.48 : 0.34
-    const yaw = checking ? -0.48 : 0
-    head.rotation.x += (pitch - head.rotation.x) * f
-    head.rotation.y += (yaw - head.rotation.y) * f
-    if (checking) this.driver.aimEyesAt(this.mirrorPosition, 0.70, 0.48, f)
+    const pose = mirrorPose(checkingMirror ? elapsed : 0)
+    const dip = checkingMirror && elapsed < 0.25 ? Math.sin(Math.PI * elapsed / 0.25) * 0.12 : 0
+    const pitch = 0.34 - 0.82 * pose.lift + dip
+    const yaw = -0.48 * pose.lift
+    head.rotation.x += (pitch - head.rotation.x) * (checkingMirror ? 1 : f)
+    head.rotation.y += (yaw - head.rotation.y) * (checkingMirror ? 1 : f)
+    if (pose.lift > 0) this.driver.aimEyesAt(this.mirrorPosition, 0.70, 0.48, f * pose.lift)
     else this.driver.aimEyes(0, 0.14, 0.70, 0.48, f)
     const towardMirror = this.mirrorPosition.clone().sub(head.getWorldPosition(new THREE.Vector3()))
-    return reflectedGazeHits(this.driver.gazeDirection(), towardMirror,
+    return checkingMirror && pose.ready && reflectedGazeHits(this.driver.gazeDirection(), towardMirror,
       this.mirrorNormal, EYE.clone().sub(this.mirrorPosition))
   }
   updateEnvironment(dt: number) {

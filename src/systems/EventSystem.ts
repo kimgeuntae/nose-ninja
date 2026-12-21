@@ -23,10 +23,23 @@ export class EventSystem {
   }
 }
 
+export const MIRROR_CHECK_DURATION = 4.45
+
+export function mirrorPose(elapsed: number) {
+  const smooth = (x: number) => {
+    const t = Math.max(0, Math.min(1, x))
+    return t * t * (3 - 2 * t)
+  }
+  const lift = elapsed < 1.15 ? smooth((elapsed - 0.25) / 0.9)
+    : elapsed <= 3.65 ? 1 : 1 - smooth((elapsed - 3.65) / 0.8)
+  return { lift, ready: elapsed >= 1.15 && elapsed <= 3.65 }
+}
+
 export class MirrorCheckSystem {
   private untilCheck = 20
   private checkingFor = 0
   get active() { return this.checkingFor > 0 }
+  get elapsed() { return this.active ? MIRROR_CHECK_DURATION - this.checkingFor : 0 }
   update(dt: number, pickingSeconds = 0) {
     if (this.active) {
       this.checkingFor = Math.max(0, this.checkingFor - dt)
@@ -34,7 +47,7 @@ export class MirrorCheckSystem {
     } else {
       this.untilCheck -= dt * (1 + 1.2 * (1 - Math.exp(-pickingSeconds / 55)))
       if (this.untilCheck <= 0) {
-        this.checkingFor = 2.8
+        this.checkingFor = MIRROR_CHECK_DURATION
       }
     }
   }
