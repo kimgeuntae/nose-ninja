@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { BusScene } from '../scene/BusScene'
+import { BusScene, EYE } from '../scene/BusScene'
+import { poleBlocksSight } from '../scene/BusPoles'
 import type { Passenger, PassengerSpec } from './Passenger'
 import { PassengerAI } from './PassengerAI'
 import { allocatePlace, type Place } from './Seating'
@@ -68,7 +69,7 @@ export class PassengerManager {
   }
   private assignWaitingRiders() {
     for (const rider of this.riders) {
-      if (rider.leaving || rider.motion !== 'stationary' || rider.place.pose !== 'standing') continue
+      if (rider.leaving || rider.ai.stunned || rider.motion !== 'stationary' || rider.place.pose !== 'standing') continue
       const place = this.reserve()
       if (!place || place.pose !== 'seated') return
       rider.place = place
@@ -76,6 +77,34 @@ export class PassengerManager {
       rider.path = [point(0, rider.passenger.root.position.z), point(0, place.z), point(place.x, place.z)]
       rider.motion = 'walking'
     }
+  }
+  findFlickTarget() {
+    const camera = this.bus.camera
+    camera.updateMatrixWorld()
+    let best: Passenger | undefined
+    let bestScore = Infinity
+    for (const rider of this.riders) {
+      if (rider.motion !== 'stationary' || rider.leaving || rider.fallTime !== undefined || rider.ai.stunned) continue
+      const head = rider.passenger.head.getWorldPosition(new THREE.Vector3())
+      if (poleBlocksSight(head, EYE)) continue
+      const projected = head.clone().project(camera)
+      if (projected.z < -1 || projected.z > 1 || Math.abs(projected.x) > 0.94 || Math.abs(projected.y) > 0.94) continue
+      const score = projected.x ** 2 + projected.y ** 2 + head.distanceTo(EYE) * 0.002
+      if (score < bestScore) { best = rider.passenger; bestScore = score }
+    }
+    return best
+  }
+  canHit(target: Passenger) {
+    return this.riders.some(r => r.passenger === target && r.motion === 'stationary' &&
+      !r.leaving && r.fallTime === undefined && !r.ai.stunned)
+  }
+  stun(target: Passenger) {
+    const rider = this.riders.find(r => r.passenger === target)
+    if (rider) { rider.ai.stunFor(10); rider.passenger.setStunned(true) }
+  }
+  evidenceWatcher(target: THREE.Vector3) {
+    return this.riders.find(r => r.motion === 'stationary' && r.fallTime === undefined &&
+      !r.leaving && r.ai.canSeeTarget(target))?.passenger
   }
   get hasDrunk() { return this.riders.some(r => r.passenger.spec.special === 'drunk' && r.motion === 'stationary' && !r.leaving) }
   get doors() {
@@ -116,7 +145,7 @@ export class PassengerManager {
       }
     }
     if (time >= this.nextExit && this.riders.length > 3) {
-      const rider = this.riders.find(r => r.motion === 'stationary' && !r.leaving)
+      const rider = this.riders.find(r => r.motion === 'stationary' && !r.leaving && !r.ai.stunned)
       if (rider) {
         rider.leaving = true
         rider.ai.wake()

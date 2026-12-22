@@ -6,7 +6,7 @@ import { gazeHits } from './GazeGeometry'
 import { poleBlocksSight } from '../scene/BusPoles'
 import { SleepCycle } from './SleepCycle'
 
-export type GazeState = 'LookingForward' | 'LookingAtPhone' | 'LookingAtBook' | 'LookingOutside' | 'Sleeping' | 'LookingAround' | 'LookingAtPlayer' | 'Suspicious'
+export type GazeState = 'LookingForward' | 'LookingAtPhone' | 'LookingAtBook' | 'LookingOutside' | 'Sleeping' | 'LookingAround' | 'LookingAtPlayer' | 'Suspicious' | 'Stunned'
 const idleState: Record<Persona, GazeState> = {
   phone: 'LookingAtPhone', book: 'LookingAtBook', window: 'LookingOutside', observer: 'LookingForward',
   sleepy: 'LookingForward', skeptic: 'LookingAround',
@@ -19,6 +19,13 @@ export class PassengerAI {
   private phase = Math.random() * 6
   private lastPressureScale = 1
   private sleep = new SleepCycle()
+  private stunRemaining = 0
+  get stunned() { return this.stunRemaining > 0 }
+  stunFor(seconds: number) {
+    this.stunRemaining = Math.max(this.stunRemaining, seconds)
+    this.sleep.update(0, false, true)
+    this.state = 'Stunned'
+  }
   private lean = 0
   private leanSide = 0
   private passenger: Passenger
@@ -32,6 +39,20 @@ export class PassengerAI {
   update(dt: number, pickingSeconds: number, distracted: boolean, time: number, eventId?: string) {
     const p = this.passenger
     const idle = idleState[p.spec.persona]
+    if (this.stunned) {
+      this.stunRemaining = Math.max(0, this.stunRemaining - dt)
+      p.setStunned(true, time)
+      p.setLean(0)
+      p.head.rotation.x = 0.18 + Math.sin(time * 5 + this.phase) * 0.08
+      p.head.rotation.y = Math.sin(time * 3 + this.phase) * 0.24
+      p.aimEyes(0, 0)
+      return false
+    }
+    p.setStunned(false)
+    if (this.state === 'Stunned') {
+      this.state = idle
+      this.remaining = 8 + Math.random() * 12
+    }
     const wasSleeping = this.sleep.sleeping
     const sleeping = this.sleep.update(dt, p.spec.pose === 'seated', eventId === 'wake')
     if (sleeping) {
@@ -99,10 +120,13 @@ export class PassengerAI {
     return effective !== 'Sleeping' && this.canSeePlayer()
   }
 
-  canSeePlayer() {
+  canSeeTarget(target: THREE.Vector3) {
+    if (this.stunned || this.state === 'Stunned' || this.state === 'Sleeping') return false
     const p = this.passenger
     const pos = p.head.getWorldPosition(new THREE.Vector3())
-    const toward = EYE.clone().sub(pos)
-    return toward.length() < 12 && !poleBlocksSight(pos, EYE) && gazeHits(p.gazeDirection(), toward)
+    const toward = target.clone().sub(pos)
+    return toward.length() < 12 && !poleBlocksSight(pos, target) && gazeHits(p.gazeDirection(), toward)
   }
+
+  canSeePlayer() { return this.canSeeTarget(EYE) }
 }

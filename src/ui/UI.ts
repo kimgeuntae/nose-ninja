@@ -1,6 +1,7 @@
 import { formatTime, type BestRecords, type RunStats } from '../systems/RunSystems'
 import type { BusEvent } from '../systems/EventSystem'
 import { RankingUI } from '../leaderboard/RankingUI'
+import { EVIDENCE_LEVEL, FLICK_LEVEL } from '../player/BoogerSystem'
 
 const emblem = `<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="currentColor" d="M24 3 42 12v20L24 45 6 32V12z"/><path fill="#1d3029" d="M10 18c9-5 19-5 28 0l-3 8c-8-3-14-3-22 0z"/><path fill="#f2e6cc" d="m14 19 8 2-5 2zm20 0-8 2 5 2z"/><path fill="#1d3029" d="m24 24-4 8 4 3 4-3z"/></svg>`
 const speaker = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="m17 9 5 6m0-6-5 6"/></svg>`
@@ -15,6 +16,7 @@ export class UI {
   private soundButton: HTMLButtonElement
   private soundOn = false
   private ranking: RankingUI
+  private noticeTimer?: number
   constructor(root: HTMLElement, onStart: () => void, onSound: (on: boolean) => void) {
     this.root = root
     root.innerHTML = `
@@ -39,6 +41,12 @@ export class UI {
           <div class="hud-stats">
             <div class="stat main-stat"><span class="label">TOTAL PICKING TIME</span><strong id="pick-time">00:00.0</strong></div>
           </div>
+          <div class="booger-meter">
+            <span class="label">손가락의 코딱지</span>
+            <div class="booger-track" role="progressbar" aria-label="코딱지 크기" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="booger-fill"></div></div>
+            <small id="booger-state">깨끗함</small>
+          </div>
+          <div class="action-notice" role="status" hidden></div>
           <div class="event-pill"><span class="dot"></span><span id="event-text">평온한 주행</span></div>
           <div class="pick-status" id="pick-status">손 내림 · READY</div>
         </section>
@@ -68,6 +76,7 @@ export class UI {
           <span class="controls-title">CONTROLS</span>
           <span class="control"><kbd>SPACE</kbd><span>또는</span><kbd>좌클릭</kbd><b>누르고 있기 · 코 파기</b></span>
           <span class="control"><kbd>우클릭</kbd><b>긴급 손 내리기</b></span>
+          <span class="control"><kbd>E</kbd><b>먹기</b><kbd>F</kbd><b>날리기</b></span>
           <span class="footer-end">NOSE NINJA <i>●</i> V1.0</span>
         </footer>
       </main>`
@@ -98,7 +107,22 @@ export class UI {
   update(stats: RunStats, picking: boolean, event: BusEvent | null) {
     this.set('#pick-time', formatTime(stats.picking))
     this.set('#event-text', event?.label ?? '평온한 주행')
-    this.set('#pick-status', picking ? '● 코 파는 중' : '손 내림 · READY')
+    this.set('#pick-status', picking ? '● 코 파는 중' : '손 확인 · READY')
+  }
+  updateBooger(level: number) {
+    const percent = Math.round(level * 100)
+    this.root.querySelector<HTMLElement>('.booger-fill')!.style.width = `${percent}%`
+    this.root.querySelector('.booger-track')!.setAttribute('aria-valuenow', String(percent))
+    this.root.querySelector<HTMLElement>('.booger-meter')!.classList.toggle('evidence', level >= EVIDENCE_LEVEL)
+    this.set('#booger-state', level >= FLICK_LEVEL ? 'F 날리기 가능 · E 먹기'
+      : level >= EVIDENCE_LEVEL ? '손의 흔적 노출 · E 먹기' : level > 0 ? '쌓이는 중 · E 먹기 · F 털기' : '깨끗함')
+  }
+  notice(message: string) {
+    const notice = this.root.querySelector<HTMLElement>('.action-notice')!
+    notice.textContent = message
+    notice.hidden = false
+    window.clearTimeout(this.noticeTimer)
+    this.noticeTimer = window.setTimeout(() => { notice.hidden = true }, 2200)
   }
   gameOver(stats: RunStats, best: BestRecords, reason: string, detectedOnLeft: boolean) {
     this.hud.hidden = true

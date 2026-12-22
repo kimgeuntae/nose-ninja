@@ -58,6 +58,7 @@ export class Passenger {
   readonly book = new THREE.Group()
   readonly body = new THREE.Group()
   private sleepMark = new THREE.Sprite()
+  private stars = new THREE.Group()
   private upper = new THREE.Group()
   private shoulderHeight = 0
   private pupils: THREE.Mesh[] = []
@@ -119,6 +120,20 @@ export class Passenger {
     this.sleepMark.scale.set(0.57, 0.285, 1)
     this.sleepMark.visible = false
     this.upper.add(this.sleepMark)
+    const starShape = new THREE.Shape()
+    for (let i = 0; i < 10; i++) {
+      const angle = Math.PI / 2 + i * Math.PI / 5
+      const radius = i % 2 ? 0.035 : 0.075
+      const x = Math.cos(angle) * radius, y = Math.sin(angle) * radius
+      if (i === 0) starShape.moveTo(x, y)
+      else starShape.lineTo(x, y)
+    }
+    starShape.closePath()
+    const starGeometry = new THREE.ShapeGeometry(starShape)
+    const starMaterial = new THREE.MeshBasicMaterial({ color: '#ffdb64', side: THREE.DoubleSide })
+    for (let i = 0; i < 3; i++) this.stars.add(new THREE.Mesh(starGeometry, starMaterial))
+    this.stars.visible = false
+    this.upper.add(this.stars)
     oval(this.head, skin, 0, 0, 0, 0.174, 0.222, 0.17)
     for (const side of [-1, 1]) {
       oval(this.head, skin, side * 0.17, -0.025, 0, 0.04, 0.065, 0.044)
@@ -180,6 +195,16 @@ export class Passenger {
     const cp = Math.cos(this.eyePitch)
     return new THREE.Vector3(Math.sin(this.eyeYaw) * cp, -Math.sin(this.eyePitch), Math.cos(this.eyeYaw) * cp)
       .applyQuaternion(this.head.getWorldQuaternion(new THREE.Quaternion()))
+  }
+
+  setStunned(stunned: boolean, time = 0) {
+    this.stars.visible = stunned
+    if (!stunned) return
+    this.stars.children.forEach((star, index) => {
+      const angle = time * 3 + index * Math.PI * 2 / 3
+      star.position.set(Math.cos(angle) * 0.26, 0.69 + Math.sin(angle) * 0.045, Math.sin(angle) * 0.13)
+      star.rotation.z = angle
+    })
   }
 
   setSleeping(sleeping: boolean, time = 0, phase = 0) {
@@ -253,6 +278,7 @@ export class Passenger {
     this.torso.scale.y = (shoulder - hip) / 2 + 0.14
     this.gripping = false
     this.sleepMark.visible = false
+    this.stars.visible = false
     this.grips.forEach(grip => { grip.group.visible = false })
     this.arms.forEach(arm => { arm.visible = true; arm.rotation.set(0, 0, 0) })
     this.legs.forEach((leg, index) => {

@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { material, oval, rod } from '../scene/geometry'
 import { foregroundLayout } from './ForegroundLayout'
 import { PickingMotion } from './PickingMotion'
+import { makeBooger } from '../scene/BoogerModel'
 
 export class HandController {
   readonly scene = new THREE.Scene()
@@ -9,6 +10,17 @@ export class HandController {
   private rig = new THREE.Group()
   private hand = new THREE.Group()
   private motion = new PickingMotion()
+  private blob = makeBooger()
+  private action?: 'eat' | 'flick'
+  private actionTime = 0
+  private actionLevel = 0
+  get busy() { return this.action !== undefined }
+
+  playAction(action: 'eat' | 'flick', level: number) {
+    this.action = action
+    this.actionTime = 0
+    this.actionLevel = level
+  }
   get contact() { return this.motion.contact }
   private phase = 0
   constructor() {
@@ -64,8 +76,10 @@ export class HandController {
     oval(this.hand, skin, 0.015, -0.065, 0.035, 0.032, 0.07, 0.034)
     rod(this.hand, skin, [0.11, -0.13, 0.02], [0.14, -0.29, 0.02], 0.055)
     oval(this.hand, '#586d66', 0.15, -0.30, 0.02, 0.072, 0.08, 0.066)
-    this.hand.position.z = -0.66
-    this.hand.position.set(0.29, -0.90, -0.66)
+    this.hand.add(this.blob)
+    this.blob.position.set(-0.005, 0.135, -0.035)
+    this.blob.visible = false
+    this.hand.position.set(0.39, -0.48, -0.66)
   }
   resize(aspect: number, height: number, footerHeight: number) {
     // Keep the foreground at a consistent screen position on every viewport.
@@ -76,14 +90,32 @@ export class HandController {
     this.rig.scale.set(layout.scale, layout.scale, 1)
     this.rig.position.y = layout.offsetY
   }
-  update(dt: number, picking: boolean, urgent: boolean) {
+  update(dt: number, picking: boolean, urgent: boolean, level = 0) {
     const a = this.motion.update(dt, picking, urgent)
     this.phase += dt * 9
     // The fingertip reaches the right nostril, then makes short circular strokes.
     const strokeX = Math.sin(this.phase) * 0.006 * a
     const strokeY = Math.cos(this.phase) * 0.005 * a
-    this.hand.position.set(0.29 * (1 - a) + 0.075 * a + strokeX,
-      -0.90 * (1 - a) - 0.52 * a + strokeY, -0.66)
+    this.hand.position.set(0.39 * (1 - a) + 0.075 * a + strokeX,
+      -0.48 * (1 - a) - 0.52 * a - 0.14 * Math.sin(Math.PI * a) + strokeY, -0.66)
     this.hand.rotation.z = 0.28 * (1 - a) + (0.25 + 0.07 * Math.sin(this.phase)) * a
+    let visibleLevel = level
+    if (this.action) {
+      this.actionTime += dt
+      const t = Math.min(1, this.actionTime / 0.55)
+      const arc = Math.sin(Math.PI * t)
+      if (this.action === 'eat') {
+        this.hand.position.x -= 0.23 * arc
+        this.hand.position.y -= 0.32 * arc
+        visibleLevel = this.actionLevel * Math.max(0, 1 - t * 2.5)
+      } else {
+        this.hand.position.x += 0.12 * arc
+        this.hand.rotation.z -= 0.65 * arc
+        visibleLevel = 0
+      }
+      if (t >= 1) this.action = undefined
+    }
+    this.blob.visible = visibleLevel > 0.015
+    this.blob.scale.setScalar(0.009 + 0.065 * visibleLevel)
   }
 }
