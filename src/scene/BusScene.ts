@@ -68,6 +68,8 @@ export class BusScene {
   readonly passengers: Passenger[] = []
   private city: THREE.CanvasTexture
   private driver: Passenger
+  private driverStun = 0
+  private hijackState = false
   private originalDriver: Passenger
   private replacementDriver: Passenger
   private doorLeaves: { group: THREE.Group; z: number; side: number; door: 'front' | 'rear' }[] = []
@@ -238,7 +240,19 @@ export class BusScene {
     for (const leaf of this.doorLeaves)
       leaf.group.position.z = leaf.z + leaf.side * 0.54 * this.doorAmount[leaf.door]
   }
+  get currentDriver() { return this.driver }
+  get driverStunned() { return this.driverStun > 0 }
+  stunDriver() { this.driverStun = 10; this.driver.setStunned(true) }
+  resetDriverStun() {
+    this.driverStun = 0
+    this.originalDriver.setStunned(false)
+    this.replacementDriver.setStunned(false)
+  }
   setHijacked(hijacked: boolean) {
+    if (hijacked !== this.hijackState) {
+      this.resetDriverStun()
+      this.hijackState = hijacked
+    }
     this.originalDriver.root.visible = !hijacked
     this.replacementDriver.root.visible = hijacked
     this.driver = hijacked ? this.replacementDriver : this.originalDriver
@@ -246,6 +260,15 @@ export class BusScene {
   updateDriver(dt: number, checkingMirror: boolean, elapsed = 0) {
     const f = 1 - Math.exp(-dt * 6)
     const head = this.driver.head
+    if (this.driverStun > 0) {
+      this.driverStun = Math.max(0, this.driverStun - dt)
+      this.driver.setStunned(true, elapsed + this.driverStun)
+      head.rotation.x = 0.18
+      head.rotation.y = Math.sin(this.driverStun * 4) * 0.15
+      this.driver.aimEyes(0, 0)
+      return false
+    }
+    this.driver.setStunned(false)
     const pose = mirrorPose(checkingMirror ? elapsed : 0)
     const dip = checkingMirror && elapsed < 0.25 ? Math.sin(Math.PI * elapsed / 0.25) * 0.12 : 0
     const pitch = 0.34 - 0.82 * pose.lift + dip

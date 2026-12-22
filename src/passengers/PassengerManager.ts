@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { BusScene, EYE } from '../scene/BusScene'
-import { poleBlocksSight } from '../scene/BusPoles'
+import { passengerHit, type BoogerHit } from '../scene/BoogerCollision'
 import type { Passenger, PassengerSpec } from './Passenger'
 import { PassengerAI } from './PassengerAI'
 import { allocatePlace, type Place } from './Seating'
@@ -78,25 +78,14 @@ export class PassengerManager {
       rider.motion = 'walking'
     }
   }
-  findFlickTarget() {
-    const camera = this.bus.camera
-    camera.updateMatrixWorld()
-    let best: Passenger | undefined
-    let bestScore = Infinity
+  hitByBooger(from: THREE.Vector3, to: THREE.Vector3): BoogerHit | undefined {
+    let first: BoogerHit | undefined
     for (const rider of this.riders) {
-      if (rider.motion !== 'stationary' || rider.leaving || rider.fallTime !== undefined || rider.ai.stunned) continue
-      const head = rider.passenger.head.getWorldPosition(new THREE.Vector3())
-      if (poleBlocksSight(head, EYE)) continue
-      const projected = head.clone().project(camera)
-      if (projected.z < -1 || projected.z > 1 || Math.abs(projected.x) > 0.94 || Math.abs(projected.y) > 0.94) continue
-      const score = projected.x ** 2 + projected.y ** 2 + head.distanceTo(EYE) * 0.002
-      if (score < bestScore) { best = rider.passenger; bestScore = score }
+      if (rider.ai.stunned || rider.fallTime !== undefined) continue
+      const hit = passengerHit(rider.passenger, from, to)
+      if (hit && (!first || hit.t < first.t)) first = hit
     }
-    return best
-  }
-  canHit(target: Passenger) {
-    return this.riders.some(r => r.passenger === target && r.motion === 'stationary' &&
-      !r.leaving && r.fallTime === undefined && !r.ai.stunned)
+    return first
   }
   stun(target: Passenger) {
     const rider = this.riders.find(r => r.passenger === target)
@@ -170,6 +159,11 @@ export class PassengerManager {
         continue
       }
       const moving = r.motion !== 'stationary'
+      if (moving && r.ai.stunned) {
+        p.setPose(r.pose)
+        r.ai.tickStun(dt, time)
+        continue
+      }
       if (moving) {
         const blend = 1 - Math.exp(-dt * 6)
         p.head.rotation.x *= 1 - blend

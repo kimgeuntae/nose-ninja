@@ -1,84 +1,83 @@
 import * as THREE from 'three'
 import type { Passenger } from '../passengers/Passenger'
+import { flickPoint } from '../player/FlickPhysics'
 import { EYE } from './BusScene'
+import { poleBlocksSight } from './BusPoles'
 import { makeBooger } from './BoogerModel'
 
 export class BoogerFlight {
+  readonly origin = EYE.clone().add(new THREE.Vector3(0.20, -0.18, -0.43))
   private blob = makeBooger()
-  private reticle: THREE.Mesh
-  private target?: Passenger
+  private trajectory: THREE.Line<THREE.BufferGeometry, THREE.LineBasicMaterial>
+  private active = false
   private elapsed = 0
-  private discardTime?: number
-  private discardScale = 0
-  private start = new THREE.Vector3()
+  private direction = new THREE.Vector3()
+  private power = 0
+  private readonly samples = 48
 
   constructor(scene: THREE.Scene) {
     this.blob.visible = false
     scene.add(this.blob)
-    this.reticle = new THREE.Mesh(new THREE.RingGeometry(0.24, 0.265, 40),
-      new THREE.MeshBasicMaterial({ color: '#c8df77', transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }))
-    this.reticle.visible = false
-    scene.add(this.reticle)
+    const geometry = new THREE.BufferGeometry()
+    geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.samples * 3), 3))
+    this.trajectory = new THREE.Line(geometry,
+      new THREE.LineBasicMaterial({ color: '#d1e886', transparent: true, opacity: 0.8, depthWrite: false }))
+    this.trajectory.visible = false
+    this.trajectory.frustumCulled = false
+    scene.add(this.trajectory)
   }
 
-  preview(target: Passenger | undefined, camera: THREE.Camera) {
-    this.reticle.visible = Boolean(target) && !this.target
-    if (target) {
-      target.head.getWorldPosition(this.reticle.position)
-      camera.getWorldQuaternion(this.reticle.quaternion)
+  private blocked(from: THREE.Vector3, to: THREE.Vector3) {
+    return to.y < 0.08 || to.y > 2.8 || Math.abs(to.x) > 2.22 || to.z < -6.9 || to.z > 5.9 ||
+      poleBlocksSight(from, to, 0.10)
+  }
+
+  preview(direction?: THREE.Vector3, power = 0.55) {
+    this.trajectory.visible = Boolean(direction)
+    if (!direction) return
+    const positions = this.trajectory.geometry.getAttribute('position')
+    const previous = this.origin.clone()
+    let count = 0
+    for (let i = 0; i < this.samples; i++) {
+      const p = flickPoint(this.origin, direction, power, i * 1.8 / (this.samples - 1))
+      const point = new THREE.Vector3(p.x, p.y, p.z)
+      if (i > 0 && this.blocked(previous, point)) break
+      positions.setXYZ(count++, point.x, point.y, point.z)
+      previous.copy(point)
     }
+    positions.needsUpdate = true
+    this.trajectory.geometry.setDrawRange(0, count)
   }
 
-  launch(target: Passenger) {
-    if (this.target || this.discardTime !== undefined) return false
-    this.target = target
+  launch(direction: THREE.Vector3, power: number, level: number) {
+    if (this.active) return false
+    this.active = true
     this.elapsed = 0
-    this.start.copy(EYE).add(new THREE.Vector3(0.20, -0.18, -0.43))
-    this.blob.position.copy(this.start)
-    this.blob.scale.setScalar(0.12)
+    this.direction.copy(direction).normalize()
+    this.power = power
+    this.blob.position.copy(this.origin)
+    this.blob.scale.setScalar(0.045 + level * 0.10)
     this.blob.visible = true
-    this.reticle.visible = false
+    this.trajectory.visible = false
     return true
   }
 
-  discard(level: number) {
-    if (this.target || this.discardTime !== undefined) return false
-    this.discardTime = 0
-    this.discardScale = 0.015 + level * 0.055
-    this.start.copy(EYE).add(new THREE.Vector3(0.20, -0.18, -0.43))
-    this.blob.position.copy(this.start)
-    this.blob.scale.setScalar(this.discardScale)
-    this.blob.visible = true
-    return true
-  }
-
-  update(dt: number, present: (p: Passenger) => boolean, hit: (p: Passenger) => void) {
-    if (this.discardTime !== undefined) {
-      const t = this.discardTime += dt
-      this.blob.position.copy(this.start).add(new THREE.Vector3(t * 0.8, t * 0.3 - t * t * 2.5, -t * 0.9))
-      this.blob.rotation.set(t * 9, t * 7, t * 12)
-      if (t >= 0.85) this.clear()
-      return
-    }
-    if (!this.target) return
-    if (!present(this.target)) { this.clear(); return }
+  update(dt: number, hit: (from: THREE.Vector3, to: THREE.Vector3) => Passenger | undefined, stun: (p: Passenger) => void) {
+    if (!this.active) return
     this.elapsed += dt
-    const t = Math.min(1, this.elapsed / 0.55)
-    const end = this.target.head.getWorldPosition(new THREE.Vector3())
-    this.blob.position.copy(this.start).lerp(end, t)
-    this.blob.position.y += Math.sin(Math.PI * t) * 0.45
-    this.blob.rotation.set(t * 8, t * 6, t * 11)
-    this.blob.scale.setScalar(0.12 + t * 0.035)
-    if (t >= 1) {
-      hit(this.target)
-      this.clear()
-    }
+    const previous = this.blob.position.clone()
+    const p = flickPoint(this.origin, this.direction, this.power, this.elapsed)
+    this.blob.position.set(p.x, p.y, p.z)
+    this.blob.rotation.set(this.elapsed * 12, this.elapsed * 9, this.elapsed * 16)
+    if (this.blocked(previous, this.blob.position)) { this.clear(); return }
+    const passenger = hit(previous, this.blob.position)
+    if (passenger) { stun(passenger); this.clear(); return }
+    if (this.elapsed >= 2.4) this.clear()
   }
 
   clear() {
-    this.target = undefined
-    this.discardTime = undefined
+    this.active = false
     this.blob.visible = false
-    this.reticle.visible = false
+    this.trajectory.visible = false
   }
 }

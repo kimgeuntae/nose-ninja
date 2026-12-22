@@ -11,6 +11,8 @@ import { BusAudio } from '../audio/BusAudio'
 import { BoogerSystem } from '../player/BoogerSystem'
 import { BoogerFlight } from '../scene/BoogerFlight'
 import { EYE } from '../scene/BusScene'
+import { FlickAim } from '../player/FlickAim'
+import { passengerHit } from '../scene/BoogerCollision'
 
 type State = 'start' | 'playing' | 'over'
 
@@ -20,6 +22,7 @@ export class Game {
   private hand = new HandController()
   private input = new PlayerController()
   private booger = new BoogerSystem()
+  private aim = new FlickAim()
   private flight = new BoogerFlight(this.bus.scene)
   private sound = new BusAudio()
   private passengers = new PassengerManager(this.bus, (x, z) => this.sound.step(x, z))
@@ -47,25 +50,36 @@ export class Game {
     this.bus.setMirrorTexture(this.mirrorTarget.texture)
     this.ui.canvasHost.appendChild(this.renderer.domElement)
     this.renderer.domElement.setAttribute('aria-label', '고정된 시내버스 1인칭 게임 화면')
-    this.input.attach(() => this.state === 'playing')
+    this.input.attach(() => this.state === 'playing', () => this.aim.active)
+    this.aim.attach(() => this.state === 'playing', power => {
+      if (!this.aim.active || !this.booger.canFlick) { this.aim.cancel(); return }
+      const direction = this.aim.direction(this.bus.camera, this.flight.origin)
+      const level = this.booger.level
+      if (!this.flight.launch(direction, power, level)) {
+        this.ui.notice('이미 날리는 중입니다.')
+        this.aim.cancel()
+        return
+      }
+      this.booger.flick()
+      this.aim.cancel()
+      this.input.dodge()
+      this.hand.playAction('flick', level)
+    })
     window.addEventListener('keydown', e => {
       if (this.state !== 'playing' || e.repeat || this.hand.busy) return
       if (e.code === 'KeyE') {
         const level = this.booger.level
         if (!this.booger.eat()) return
+        this.aim.cancel()
         this.input.dodge()
         this.hand.playAction('eat', level)
         this.sound.ping(330, 0.12)
       }
       if (e.code === 'KeyF') {
-        const level = this.booger.level
-        if (level <= 0) return
-        const target = this.booger.canFlick ? this.passengers.findFlickTarget() : undefined
-        const launched = target ? this.flight.launch(target) : this.flight.discard(level)
-        if (!launched) return
-        this.booger.flick()
+        if (this.aim.active) { this.aim.cancel(); return }
+        if (!this.booger.canFlick) { this.ui.notice('먼저 코를 파서 코딱지를 모아 주세요.'); return }
         this.input.dodge()
-        this.hand.playAction('flick', 1)
+        this.aim.begin(this.input.lastDevice)
       }
     })
     window.addEventListener('resize', () => this.resize())
@@ -88,6 +102,8 @@ export class Game {
     this.events = new EventSystem()
     this.bus.setHijacked(false)
     this.booger.clear()
+    this.aim.cancel()
+    this.bus.resetDriverStun()
     this.flight.clear()
     if (this.state === 'over') this.passengers.reset()
     this.bus.clearDetection()
@@ -101,6 +117,7 @@ export class Game {
   private finish(watcher: Passenger | null, mirror: boolean, evidence = false) {
     this.state = 'over'
     this.input.reset()
+    this.aim.cancel()
     this.flight.clear()
     this.best = mergeBest(this.best, this.timer.stats)
     saveBest(this.best)
@@ -117,16 +134,23 @@ export class Game {
     const dt = this.last ? Math.min(0.05, Math.max(0, (t - this.last) / 1000)) : 0
     this.last = t
     if (!document.hidden) {
-      const requested = this.state === 'playing' && this.input.picking && !this.hand.busy
+      const requested = this.state === 'playing' && this.input.picking && !this.hand.busy && !this.aim.active
+      this.aim.update(dt)
       this.bus.updateEnvironment(dt)
       this.bus.updateDetection(dt)
       this.hand.update(dt, requested, this.input.urgent, this.booger.level)
-      const picking = this.state === 'playing' && this.hand.contact && !this.hand.busy
+      const picking = this.state === 'playing' && this.hand.contact && !this.hand.busy && !this.aim.active
       if (this.state === 'playing') {
         this.timer.update(dt, picking)
         this.booger.update(dt, picking)
-        this.flight.update(dt, p => this.passengers.canHit(p), p => {
-          this.passengers.stun(p)
+        this.flight.update(dt, (from, to) => {
+          const riderHit = this.passengers.hitByBooger(from, to)
+          const driverHit = this.bus.driverStunned ? undefined : passengerHit(this.bus.currentDriver, from, to)
+          const first = driverHit && (!riderHit || driverHit.t < riderHit.t) ? driverHit : riderHit
+          return first?.passenger
+        }, p => {
+          if (p === this.bus.currentDriver) this.bus.stunDriver()
+          else this.passengers.stun(p)
           this.sound.ping(740, 0.2)
         })
         this.mirrorCheck.update(dt, this.timer.stats.picking)
@@ -158,7 +182,14 @@ export class Game {
         this.bus.updateDriver(dt, false)
         if (this.state === 'start') this.passengers.update(dt, 0, 5, 0)
       }
-      this.flight.preview(this.state === 'playing' && this.booger.canFlick ? this.passengers.findFlickTarget() : undefined, this.bus.camera)
+      if (this.state === 'playing' && this.aim.active) {
+        const direction = this.aim.direction(this.bus.camera, this.flight.origin)
+        this.flight.preview(direction, this.aim.isCharging ? this.aim.power : 0.55)
+        this.ui.updateAim(this.aim.screenPosition(this.bus.camera, this.flight.origin), this.aim.power, this.aim.isCharging)
+      } else {
+        this.flight.preview()
+        this.ui.updateAim()
+      }
       const doors = this.passengers.doors
       this.bus.updateDoors(dt, doors)
       this.sound.update(dt, picking, doors, this.state === 'playing')

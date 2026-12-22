@@ -47,9 +47,15 @@ export class UI {
             <small id="booger-state">깨끗함</small>
           </div>
           <div class="action-notice" role="status" hidden></div>
+          <div class="aim-panel" hidden>
+            <span class="label">날리기 파워</span>
+            <div class="aim-track"><div class="aim-fill"></div></div>
+            <small class="aim-help">누르고 놓으면 발사 · 우클릭 또는 Esc 취소</small>
+          </div>
           <div class="event-pill"><span class="dot"></span><span id="event-text">평온한 주행</span></div>
           <div class="pick-status" id="pick-status">손 내림 · READY</div>
         </section>
+        <div class="aim-crosshair" aria-hidden="true" hidden></div>
         <section class="over-panel panel" hidden>
           <div class="eyebrow"><span class="dot"></span> RUN SUMMARY</div>
           <h2>NOSE NINJA<br><span>GAME OVER</span></h2>
@@ -76,7 +82,7 @@ export class UI {
           <span class="controls-title">CONTROLS</span>
           <span class="control"><kbd>SPACE</kbd><span>또는</span><kbd>좌클릭</kbd><b>누르고 있기 · 코 파기</b></span>
           <span class="control"><kbd>우클릭</kbd><b>긴급 손 내리기</b></span>
-          <span class="control"><kbd>E</kbd><b>먹기</b><kbd>F</kbd><b>날리기</b></span>
+          <span class="control"><kbd>E</kbd><b>먹기</b><kbd>F</kbd><b>조준</b></span>
           <span class="footer-end">NOSE NINJA <i>●</i> V1.0</span>
         </footer>
       </main>`
@@ -114,8 +120,22 @@ export class UI {
     this.root.querySelector<HTMLElement>('.booger-fill')!.style.width = `${percent}%`
     this.root.querySelector('.booger-track')!.setAttribute('aria-valuenow', String(percent))
     this.root.querySelector<HTMLElement>('.booger-meter')!.classList.toggle('evidence', level >= EVIDENCE_LEVEL)
-    this.set('#booger-state', level >= FLICK_LEVEL ? 'F 날리기 가능 · E 먹기'
-      : level >= EVIDENCE_LEVEL ? '손의 흔적 노출 · E 먹기' : level > 0 ? '쌓이는 중 · E 먹기 · F 털기' : '깨끗함')
+    this.set('#booger-state', level >= FLICK_LEVEL ? '큰 코딱지 · F 조준'
+      : level >= EVIDENCE_LEVEL ? '손의 흔적 노출 · E 먹기' : level > 0 ? '쌓이는 중 · E 먹기 · F 조준' : '깨끗함')
+  }
+  updateAim(position?: { x: number; y: number }, power = 0, charging = false) {
+    const panel = this.root.querySelector<HTMLElement>('.aim-panel')!
+    const crosshair = this.root.querySelector<HTMLElement>('.aim-crosshair')!
+    panel.hidden = !position
+    crosshair.hidden = !position
+    this.root.querySelector('.game-shell')!.classList.toggle('aiming', Boolean(position))
+    if (!position) return
+    crosshair.style.left = `${Math.max(0, Math.min(100, (position.x + 1) * 50))}%`
+    crosshair.style.top = `${Math.max(0, Math.min(100, (1 - position.y) * 50))}%`
+    panel.querySelector<HTMLElement>('.aim-fill')!.style.width = `${Math.round(power * 100)}%`
+    panel.querySelector('.aim-help')!.textContent = charging
+      ? `파워 ${Math.round(power * 100)}% · 놓으면 발사`
+      : '클릭 또는 Space를 누르세요 · 방향키로 각도 조절'
   }
   notice(message: string) {
     const notice = this.root.querySelector<HTMLElement>('.action-notice')!

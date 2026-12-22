@@ -235,3 +235,16 @@ test('all saved scores remain available beyond 100 entries', async () => {
     else globalThis.localStorage = original
   }
 })
+
+test('flick power increases travel distance and follows gravity', async () => {
+  const { flickSpeed, flickPoint } = await import('../src/player/FlickPhysics.ts')
+  const origin = { x: 0, y: 1.5, z: 4 }
+  const direction = { x: 0, y: 0, z: -1 }
+  const weak = flickPoint(origin, direction, 0.1, 0.5)
+  const strong = flickPoint(origin, direction, 1, 0.5)
+  assert.ok(strong.z < weak.z)
+  assert.equal(strong.y, weak.y)
+  assert.ok(strong.y < origin.y)
+  assert.equal(flickSpeed(-1), flickSpeed(0))
+  assert.equal(flickSpeed(2), flickSpeed(1))
+})

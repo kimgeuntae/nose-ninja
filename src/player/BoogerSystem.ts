@@ -4,7 +4,7 @@ export const FLICK_LEVEL = 0.75
 export class BoogerSystem {
   level = 0
   get visibleEvidence() { return this.level >= EVIDENCE_LEVEL }
-  get canFlick() { return this.level >= FLICK_LEVEL }
+  get canFlick() { return this.level > 0.015 }
 
   update(dt: number, picking: boolean) {
     if (picking) this.level = Math.min(1, this.level + dt / 22)

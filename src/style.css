@@ -179,3 +179,23 @@ kbd { font: 700 10px/1.2 inherit; font-family: inherit; font-size: 10px; font-we
   .booger-meter .label { font-size: 9px }
   .booger-meter small { font-size: 10px }
 }
+
+.aim-panel {
+  position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: min(240px, 32vw);
+  padding: 9px 12px; border: 1px solid #c1cba555; border-radius: 8px; background: #203528ed;
+}
+.aim-track { height: 8px; background: #53634f; border-radius: 6px; margin: 6px 0; overflow: hidden }
+.aim-fill { height: 100%; width: 0; background: #c6ef72; border-radius: inherit }
+.aim-help { color: #d5dcc5; font-size: 10px }
+.aim-crosshair {
+  position: absolute; z-index: 3; width: 26px; height: 26px; transform: translate(-50%, -50%);
+  border: 2px solid #d1e886; border-radius: 50%; pointer-events: none; box-shadow: 0 0 3px #14271b;
+}
+.aim-crosshair::after {
+  content: ''; position: absolute; width: 4px; height: 4px; background: #d1e886; border-radius: 50%;
+  left: 50%; top: 50%; transform: translate(-50%, -50%);
+}
+.game-shell.aiming .world { cursor: crosshair }
+@media (max-width: 700px) {
+  .aim-panel { top: 62px; width: min(220px, 55vw); padding: 6px 8px }
+}

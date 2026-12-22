@@ -36,18 +36,21 @@ export class PassengerAI {
   }
   sleepFor(seconds: number) { this.sleep.sleepFor(seconds) }
   wake() { this.sleep.update(0, false, true) }
+  tickStun(dt: number, time: number) {
+    if (!this.stunned) return false
+    this.stunRemaining = Math.max(0, this.stunRemaining - dt)
+    const p = this.passenger
+    p.setStunned(true, time)
+    p.setLean(0)
+    p.head.rotation.x = 0.18 + Math.sin(time * 5 + this.phase) * 0.08
+    p.head.rotation.y = Math.sin(time * 3 + this.phase) * 0.24
+    p.aimEyes(0, 0)
+    return true
+  }
   update(dt: number, pickingSeconds: number, distracted: boolean, time: number, eventId?: string) {
     const p = this.passenger
     const idle = idleState[p.spec.persona]
-    if (this.stunned) {
-      this.stunRemaining = Math.max(0, this.stunRemaining - dt)
-      p.setStunned(true, time)
-      p.setLean(0)
-      p.head.rotation.x = 0.18 + Math.sin(time * 5 + this.phase) * 0.08
-      p.head.rotation.y = Math.sin(time * 3 + this.phase) * 0.24
-      p.aimEyes(0, 0)
-      return false
-    }
+    if (this.tickStun(dt, time)) return false
     p.setStunned(false)
     if (this.state === 'Stunned') {
       this.state = idle
