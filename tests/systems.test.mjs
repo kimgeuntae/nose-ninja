@@ -256,3 +256,21 @@ test('only sufficiently large boogers can stun', async () => {
   assert.equal(canStunAtSize(FLICK_LEVEL), true)
   assert.equal(canStunAtSize(1), true)
 })
+
+test('small face hits cause a brief flinch followed by a one-to-two-second glare', async () => {
+  const { FaceReaction, STARTLE_DURATION, isFacePoint } = await import('../src/passengers/FaceReaction.ts')
+  assert.equal(isFacePoint({ x: 0, y: 0, z: 0.17 }), true)
+  assert.equal(isFacePoint({ x: 0, y: 0, z: -0.17 }), false)
+  assert.equal(isFacePoint({ x: 0, y: 0.2, z: 0.17 }), false)
+  for (const [random, duration] of [[0, 1], [1, 2]]) {
+    const reaction = new FaceReaction()
+    reaction.start(random)
+    assert.equal(reaction.flinch, 1)
+    reaction.update(STARTLE_DURATION)
+    assert.equal(reaction.flinch, 0)
+    reaction.update(duration - 0.01)
+    assert.equal(reaction.active, true)
+    reaction.update(0.02)
+    assert.equal(reaction.active, false)
+  }
+})

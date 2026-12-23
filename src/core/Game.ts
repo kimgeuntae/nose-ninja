@@ -142,9 +142,17 @@ export class Game {
       if (this.state === 'playing') {
         this.timer.update(dt, picking)
         this.booger.update(dt, picking)
-        this.flight.update(dt, (object, canStun) => {
-          const passenger = this.bus.passengerForObject(object)
-          if (!passenger || !canStun) return
+        this.flight.update(dt, (collision, canStun) => {
+          const passenger = this.bus.passengerForObject(collision.object)
+          if (!passenger) return
+          if (!canStun) {
+            if (passenger.faceWasHit(collision.object, collision.point)) {
+              if (passenger === this.bus.currentDriver) this.bus.reactDriver()
+              else this.passengers.reactToFaceHit(passenger)
+              this.sound.ping(560, 0.12)
+            }
+            return
+          }
           if (passenger === this.bus.currentDriver) this.bus.stunDriver()
           else this.passengers.stun(passenger)
           this.sound.ping(740, 0.2)

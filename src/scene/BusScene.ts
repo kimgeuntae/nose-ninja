@@ -4,6 +4,7 @@ import { Passenger, type PassengerSpec } from '../passengers/Passenger'
 import { seatPlaces } from '../passengers/Seating'
 import { DetectionMarker } from './DetectionMarker'
 import { reflectedGazeHits } from '../passengers/GazeGeometry'
+import { FaceReaction } from '../passengers/FaceReaction'
 import { mirrorPose } from '../systems/EventSystem'
 import { busHandles, busPoles } from './BusPoles'
 
@@ -69,6 +70,7 @@ export class BusScene {
   private city: THREE.CanvasTexture
   private driver: Passenger
   private driverStun = 0
+  private driverReaction = new FaceReaction()
   private hijackState = false
   private originalDriver: Passenger
   private replacementDriver: Passenger
@@ -251,9 +253,15 @@ export class BusScene {
   }
   get currentDriver() { return this.driver }
   get driverStunned() { return this.driverStun > 0 }
-  stunDriver() { this.driverStun = 10; this.driver.setStunned(true) }
+  reactDriver() { if (!this.driverStunned) this.driverReaction.start() }
+  stunDriver() {
+    this.driverReaction.clear()
+    this.driverStun = 10
+    this.driver.setStunned(true)
+  }
   resetDriverStun() {
     this.driverStun = 0
+    this.driverReaction.clear()
     this.originalDriver.setStunned(false)
     this.replacementDriver.setStunned(false)
   }
@@ -272,22 +280,28 @@ export class BusScene {
     if (this.driverStun > 0) {
       this.driverStun = Math.max(0, this.driverStun - dt)
       this.driver.setStunned(true, elapsed + this.driverStun)
+      this.driver.flinch(0)
       head.rotation.x = 1.05
       head.rotation.y = Math.sin(this.driverStun * 2) * 0.06
       this.driver.aimEyes(0, 0)
       return false
     }
     this.driver.setStunned(false)
-    const pose = mirrorPose(checkingMirror ? elapsed : 0)
-    const dip = checkingMirror && elapsed < 0.25 ? Math.sin(Math.PI * elapsed / 0.25) * 0.12 : 0
-    const pitch = 0.34 - 0.82 * pose.lift + dip
+    const reacting = this.driverReaction.active
+    const flinch = this.driverReaction.flinch
+    const pose = reacting ? { lift: 1 - flinch, ready: flinch === 0 } : mirrorPose(checkingMirror ? elapsed : 0)
+    const dip = !reacting && checkingMirror && elapsed < 0.25 ? Math.sin(Math.PI * elapsed / 0.25) * 0.12 : 0
+    const pitch = 0.34 - 0.82 * pose.lift + dip - 0.18 * flinch
     const yaw = -0.48 * pose.lift
-    head.rotation.x += (pitch - head.rotation.x) * (checkingMirror ? 1 : f)
-    head.rotation.y += (yaw - head.rotation.y) * (checkingMirror ? 1 : f)
-    if (pose.lift > 0) this.driver.aimEyesAt(this.mirrorPosition, 0.70, 0.48, f * pose.lift)
-    else this.driver.aimEyes(0, 0.14, 0.70, 0.48, f)
+    this.driver.flinch(flinch)
+    const turn = reacting ? 1 - Math.exp(-dt * 18) : checkingMirror ? 1 : f
+    head.rotation.x += (pitch - head.rotation.x) * turn
+    head.rotation.y += (yaw - head.rotation.y) * turn
+    if (pose.lift > 0) this.driver.aimEyesAt(this.mirrorPosition, 0.70, 0.48, turn * pose.lift)
+    else this.driver.aimEyes(0, 0.14, 0.70, 0.48, turn)
+    if (reacting) this.driverReaction.update(dt)
     const towardMirror = this.mirrorPosition.clone().sub(head.getWorldPosition(new THREE.Vector3()))
-    return checkingMirror && pose.ready && reflectedGazeHits(this.driver.gazeDirection(), towardMirror,
+    return (reacting || checkingMirror) && pose.ready && reflectedGazeHits(this.driver.gazeDirection(), towardMirror,
       this.mirrorNormal, EYE.clone().sub(this.mirrorPosition))
   }
   updateEnvironment(dt: number) {

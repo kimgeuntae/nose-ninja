@@ -81,6 +81,10 @@ export class PassengerManager {
     const rider = this.riders.find(r => r.passenger === target)
     if (rider) { rider.ai.stunFor(10); rider.passenger.setStunned(true) }
   }
+  reactToFaceHit(target: Passenger) {
+    const rider = this.riders.find(r => r.passenger === target)
+    rider?.ai.reactToFaceHit()
+  }
   evidenceWatcher(target: THREE.Vector3) {
     return this.riders.find(r => r.motion === 'stationary' && r.fallTime === undefined &&
       !r.leaving && r.ai.canSeeTarget(target))?.passenger
@@ -224,6 +228,7 @@ export class PassengerManager {
           if (brakeStarted && !p.gripping && Math.random() < 0.12) r.fallTime = 0
         }
       }
+      if (moving) r.ai.tickReaction(dt)
       if (walkingAisle && r.ai.canSeePlayer()) watcher = p
     }
     this.assignWaitingRiders()

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { box, mesh, oval, ring, rod } from '../scene/geometry'
 import { busHandles } from '../scene/BusPoles'
+import { isFacePoint } from './FaceReaction'
 
 export type Persona = 'phone' | 'book' | 'window' | 'observer' | 'sleepy' | 'skeptic'
 export type Pose = 'seated' | 'standing'
@@ -180,6 +181,16 @@ export class Passenger {
     this.setPose(spec.pose === 'seated' ? 1 : 0)
   }
 
+  faceWasHit(object: THREE.Object3D, point: THREE.Vector3) {
+    let node: THREE.Object3D | null = object
+    while (node && node !== this.head) node = node.parent
+    return Boolean(node) && isFacePoint(this.head.worldToLocal(point.clone()))
+  }
+
+  flinch(amount: number) {
+    this.body.rotation.x = -0.16 * amount
+  }
+
   aimEyes(yaw: number, pitch: number, yawLimit = 0.23, pitchLimit = 0.16, blend = 1) {
     this.eyeYaw = THREE.MathUtils.lerp(this.eyeYaw, THREE.MathUtils.clamp(yaw, -yawLimit, yawLimit), blend)
     this.eyePitch = THREE.MathUtils.lerp(this.eyePitch, THREE.MathUtils.clamp(pitch, -pitchLimit, pitchLimit), blend)
@@ -281,6 +292,7 @@ export class Passenger {
     const shoulder = 1.48 - 0.35 * seated
     this.shoulderHeight = shoulder
     this.upper.rotation.set(0, 0, 0)
+    this.body.rotation.x = 0
     this.upper.position.set(0, shoulder, 0)
     this.hips.position.y = hip
     this.torso.position.y = (hip - shoulder) / 2

@@ -87,7 +87,7 @@ export class BoogerFlight {
     return this.ray.intersectObjects(meshes, false)[0]
   }
 
-  update(dt: number, hit: (object: THREE.Object3D, canStun: boolean) => void) {
+  update(dt: number, hit: (collision: THREE.Intersection, canStun: boolean) => void) {
     this.splats.update(this.scene)
     if (!this.active) return
     this.elapsed += dt
@@ -98,7 +98,7 @@ export class BoogerFlight {
     const collision = this.surfaceHit(previous, this.blob.position)
     if (collision) {
       this.splats.add(collision, this.level)
-      hit(collision.object, canStunAtSize(this.level))
+      hit(collision, canStunAtSize(this.level))
       this.stop()
     } else if (this.blob.position.y < -0.3 || this.blob.position.y > 3.2 ||
       Math.abs(this.blob.position.x) > 2.6 || this.blob.position.z < -7.4 ||

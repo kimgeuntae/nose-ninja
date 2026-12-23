@@ -5,6 +5,7 @@ import { createAttention, gazeDelay, glanceChance, pickingPressure, type Attenti
 import { gazeHits } from './GazeGeometry'
 import { poleBlocksSight } from '../scene/BusPoles'
 import { SleepCycle } from './SleepCycle'
+import { FaceReaction } from './FaceReaction'
 
 export type GazeState = 'LookingForward' | 'LookingAtPhone' | 'LookingAtBook' | 'LookingOutside' | 'Sleeping' | 'LookingAround' | 'LookingAtPlayer' | 'Suspicious' | 'Stunned'
 const idleState: Record<Persona, GazeState> = {
@@ -19,9 +20,37 @@ export class PassengerAI {
   private phase = Math.random() * 6
   private lastPressureScale = 1
   private sleep = new SleepCycle()
+  private reaction = new FaceReaction()
   private stunRemaining = 0
+  reactToFaceHit() {
+    if (this.stunned) return
+    this.sleep.update(0, false, true)
+    this.reaction.start()
+    this.state = 'LookingAtPlayer'
+  }
+  tickReaction(dt: number) {
+    if (!this.reaction.active) return false
+    const p = this.passenger
+    p.setSleeping(false)
+    p.setStunned(false)
+    p.setLean(0)
+    p.flinch(this.reaction.flinch)
+    const worldYaw = Math.atan2(EYE.x - p.root.position.x, EYE.z - p.root.position.z)
+    const yaw = Math.max(-1.9, Math.min(1.9, wrap(worldYaw - p.root.rotation.y)))
+    const blend = 1 - Math.exp(-dt * 18)
+    p.head.rotation.y += (yaw - p.head.rotation.y) * blend
+    p.head.rotation.x += (-0.04 - 0.25 * this.reaction.flinch - p.head.rotation.x) * blend
+    p.aimEyesAt(EYE, 0.7, 0.3, blend)
+    this.reaction.update(dt)
+    if (!this.reaction.active) {
+      this.state = idleState[p.spec.persona]
+      this.remaining = 8 + Math.random() * 12
+    }
+    return true
+  }
   get stunned() { return this.stunRemaining > 0 }
   stunFor(seconds: number) {
+    this.reaction.clear()
     this.stunRemaining = Math.max(this.stunRemaining, seconds)
     this.sleep.update(0, false, true)
     this.state = 'Stunned'
@@ -52,6 +81,8 @@ export class PassengerAI {
     const idle = idleState[p.spec.persona]
     if (this.tickStun(dt, time)) return false
     p.setStunned(false)
+    if (this.tickReaction(dt)) return this.canSeePlayer()
+    p.flinch(0)
     if (this.state === 'Stunned') {
       this.state = idle
       this.remaining = 8 + Math.random() * 12
