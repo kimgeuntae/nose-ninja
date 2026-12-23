@@ -12,7 +12,6 @@ import { BoogerSystem } from '../player/BoogerSystem'
 import { BoogerFlight } from '../scene/BoogerFlight'
 import { EYE } from '../scene/BusScene'
 import { FlickAim } from '../player/FlickAim'
-import { passengerHit } from '../scene/BoogerCollision'
 
 type State = 'start' | 'playing' | 'over'
 
@@ -118,7 +117,7 @@ export class Game {
     this.state = 'over'
     this.input.reset()
     this.aim.cancel()
-    this.flight.clear()
+    this.flight.stop()
     this.best = mergeBest(this.best, this.timer.stats)
     saveBest(this.best)
     const detectedOnLeft = this.bus.markDetection(mirror ? null : watcher)
@@ -143,14 +142,11 @@ export class Game {
       if (this.state === 'playing') {
         this.timer.update(dt, picking)
         this.booger.update(dt, picking)
-        this.flight.update(dt, (from, to) => {
-          const riderHit = this.passengers.hitByBooger(from, to)
-          const driverHit = this.bus.driverStunned ? undefined : passengerHit(this.bus.currentDriver, from, to)
-          const first = driverHit && (!riderHit || driverHit.t < riderHit.t) ? driverHit : riderHit
-          return first?.passenger
-        }, p => {
-          if (p === this.bus.currentDriver) this.bus.stunDriver()
-          else this.passengers.stun(p)
+        this.flight.update(dt, (object, canStun) => {
+          const passenger = this.bus.passengerForObject(object)
+          if (!passenger || !canStun) return
+          if (passenger === this.bus.currentDriver) this.bus.stunDriver()
+          else this.passengers.stun(passenger)
           this.sound.ping(740, 0.2)
         })
         this.mirrorCheck.update(dt, this.timer.stats.picking)

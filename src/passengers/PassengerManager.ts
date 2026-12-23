@@ -1,6 +1,5 @@
 import * as THREE from 'three'
 import { BusScene, EYE } from '../scene/BusScene'
-import { passengerHit, type BoogerHit } from '../scene/BoogerCollision'
 import type { Passenger, PassengerSpec } from './Passenger'
 import { PassengerAI } from './PassengerAI'
 import { allocatePlace, type Place } from './Seating'
@@ -78,15 +77,6 @@ export class PassengerManager {
       rider.motion = 'walking'
     }
   }
-  hitByBooger(from: THREE.Vector3, to: THREE.Vector3): BoogerHit | undefined {
-    let first: BoogerHit | undefined
-    for (const rider of this.riders) {
-      if (rider.ai.stunned || rider.fallTime !== undefined) continue
-      const hit = passengerHit(rider.passenger, from, to)
-      if (hit && (!first || hit.t < first.t)) first = hit
-    }
-    return first
-  }
   stun(target: Passenger) {
     const rider = this.riders.find(r => r.passenger === target)
     if (rider) { rider.ai.stunFor(10); rider.passenger.setStunned(true) }
@@ -159,12 +149,15 @@ export class PassengerManager {
         continue
       }
       const moving = r.motion !== 'stationary'
+      // Only the aisle leg of a walk can expose the player while boarding.
+      const walkingAisle = !r.leaving && r.motion === 'walking' && r.path.length === 2
       if (moving && r.ai.stunned) {
         p.setPose(r.pose)
         r.ai.tickStun(dt, time)
         continue
       }
       if (moving) {
+        p.setStunned(false)
         const blend = 1 - Math.exp(-dt * 6)
         p.head.rotation.x *= 1 - blend
         p.head.rotation.y *= 1 - blend
@@ -231,7 +224,7 @@ export class PassengerManager {
           if (brakeStarted && !p.gripping && Math.random() < 0.12) r.fallTime = 0
         }
       }
-      if (moving && r.ai.canSeePlayer()) watcher = p
+      if (walkingAisle && r.ai.canSeePlayer()) watcher = p
     }
     this.assignWaitingRiders()
     return watcher

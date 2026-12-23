@@ -1,9 +1,10 @@
 import * as THREE from 'three'
-import type { Passenger } from '../passengers/Passenger'
 import { flickPoint } from '../player/FlickPhysics'
+import { canStunAtSize } from '../player/BoogerSystem'
 import { EYE } from './BusScene'
 import { poleBlocksSight } from './BusPoles'
 import { makeBooger } from './BoogerModel'
+import { BoogerSplats } from './BoogerSplats'
 
 export class BoogerFlight {
   readonly origin = EYE.clone().add(new THREE.Vector3(0.20, -0.18, -0.43))
@@ -13,10 +14,14 @@ export class BoogerFlight {
   private elapsed = 0
   private direction = new THREE.Vector3()
   private power = 0
+  private level = 0
   private readonly samples = 48
+  private ray = new THREE.Raycaster()
+  private splats: BoogerSplats
 
-  constructor(scene: THREE.Scene) {
+  constructor(private scene: THREE.Scene) {
     this.blob.visible = false
+    this.blob.userData.flickEffect = true
     scene.add(this.blob)
     const geometry = new THREE.BufferGeometry()
     geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.samples * 3), 3))
@@ -24,7 +29,9 @@ export class BoogerFlight {
       new THREE.LineBasicMaterial({ color: '#d1e886', transparent: true, opacity: 0.8, depthWrite: false }))
     this.trajectory.visible = false
     this.trajectory.frustumCulled = false
+    this.trajectory.userData.flickEffect = true
     scene.add(this.trajectory)
+    this.splats = new BoogerSplats(scene)
   }
 
   private blocked(from: THREE.Vector3, to: THREE.Vector3) {
@@ -55,6 +62,7 @@ export class BoogerFlight {
     this.elapsed = 0
     this.direction.copy(direction).normalize()
     this.power = power
+    this.level = level
     this.blob.position.copy(this.origin)
     this.blob.scale.setScalar(0.045 + level * 0.10)
     this.blob.visible = true
@@ -62,22 +70,49 @@ export class BoogerFlight {
     return true
   }
 
-  update(dt: number, hit: (from: THREE.Vector3, to: THREE.Vector3) => Passenger | undefined, stun: (p: Passenger) => void) {
+  private surfaceHit(from: THREE.Vector3, to: THREE.Vector3) {
+    const direction = to.clone().sub(from)
+    const distance = direction.length()
+    if (!distance) return undefined
+    this.scene.updateMatrixWorld(true)
+    const meshes: THREE.Mesh[] = []
+    this.scene.traverseVisible(object => {
+      if (!(object instanceof THREE.Mesh)) return
+      for (let node: THREE.Object3D | null = object; node; node = node.parent)
+        if (node.userData.flickEffect) return
+      meshes.push(object)
+    })
+    this.ray.set(from, direction.normalize())
+    this.ray.far = distance
+    return this.ray.intersectObjects(meshes, false)[0]
+  }
+
+  update(dt: number, hit: (object: THREE.Object3D, canStun: boolean) => void) {
+    this.splats.update(this.scene)
     if (!this.active) return
     this.elapsed += dt
     const previous = this.blob.position.clone()
     const p = flickPoint(this.origin, this.direction, this.power, this.elapsed)
     this.blob.position.set(p.x, p.y, p.z)
     this.blob.rotation.set(this.elapsed * 12, this.elapsed * 9, this.elapsed * 16)
-    if (this.blocked(previous, this.blob.position)) { this.clear(); return }
-    const passenger = hit(previous, this.blob.position)
-    if (passenger) { stun(passenger); this.clear(); return }
-    if (this.elapsed >= 2.4) this.clear()
+    const collision = this.surfaceHit(previous, this.blob.position)
+    if (collision) {
+      this.splats.add(collision, this.level)
+      hit(collision.object, canStunAtSize(this.level))
+      this.stop()
+    } else if (this.blob.position.y < -0.3 || this.blob.position.y > 3.2 ||
+      Math.abs(this.blob.position.x) > 2.6 || this.blob.position.z < -7.4 ||
+      this.blob.position.z > 6.3 || this.elapsed >= 2.4) this.stop()
   }
 
-  clear() {
+  stop() {
     this.active = false
     this.blob.visible = false
     this.trajectory.visible = false
+  }
+
+  clear() {
+    this.stop()
+    this.splats.clear()
   }
 }

@@ -1,6 +1,8 @@
 export const EVIDENCE_LEVEL = 0.45
 export const FLICK_LEVEL = 0.75
 
+export function canStunAtSize(level: number) { return level >= FLICK_LEVEL }
+
 export class BoogerSystem {
   level = 0
   get visibleEvidence() { return this.level >= EVIDENCE_LEVEL }

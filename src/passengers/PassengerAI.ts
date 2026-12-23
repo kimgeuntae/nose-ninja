@@ -42,8 +42,8 @@ export class PassengerAI {
     const p = this.passenger
     p.setStunned(true, time)
     p.setLean(0)
-    p.head.rotation.x = 0.18 + Math.sin(time * 5 + this.phase) * 0.08
-    p.head.rotation.y = Math.sin(time * 3 + this.phase) * 0.24
+    p.head.rotation.x = 1.05 + Math.sin(time * 2 + this.phase) * 0.035
+    p.head.rotation.y = Math.sin(time * 2 + this.phase) * 0.06
     p.aimEyes(0, 0)
     return true
   }

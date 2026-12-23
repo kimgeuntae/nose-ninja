@@ -248,3 +248,11 @@ test('flick power increases travel distance and follows gravity', async () => {
   assert.equal(flickSpeed(-1), flickSpeed(0))
   assert.equal(flickSpeed(2), flickSpeed(1))
 })
+
+test('only sufficiently large boogers can stun', async () => {
+  const { canStunAtSize, FLICK_LEVEL } = await import('../src/player/BoogerSystem.ts')
+  assert.equal(canStunAtSize(0), false)
+  assert.equal(canStunAtSize(FLICK_LEVEL - 0.001), false)
+  assert.equal(canStunAtSize(FLICK_LEVEL), true)
+  assert.equal(canStunAtSize(1), true)
+})

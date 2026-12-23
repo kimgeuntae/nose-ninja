@@ -62,6 +62,8 @@ export class Passenger {
   private upper = new THREE.Group()
   private shoulderHeight = 0
   private pupils: THREE.Mesh[] = []
+  private eyeWhites: THREE.Mesh[] = []
+  private closedLids: THREE.Mesh[] = []
   private eyeYaw = 0
   private eyePitch = 0
   private torso: THREE.Mesh
@@ -137,7 +139,11 @@ export class Passenger {
     oval(this.head, skin, 0, 0, 0, 0.174, 0.222, 0.17)
     for (const side of [-1, 1]) {
       oval(this.head, skin, side * 0.17, -0.025, 0, 0.04, 0.065, 0.044)
-      oval(this.head, '#f6e5cb', side * 0.069, 0.022, 0.145, 0.050, 0.034, 0.028)
+      this.eyeWhites.push(oval(this.head, '#f6e5cb', side * 0.069, 0.022, 0.145, 0.050, 0.034, 0.028))
+      const lid = oval(this.head, '#795044', side * 0.069, 0.018, 0.164, 0.047, 0.009, 0.012)
+      lid.rotation.z = -side * 0.08
+      lid.visible = false
+      this.closedLids.push(lid)
       this.pupils.push(oval(this.head, '#342b28', side * 0.069, 0.020, 0.167, 0.021, 0.027, 0.014))
       const brow = oval(this.head, hair, side * 0.073, 0.075, 0.15, 0.060, 0.015, 0.018)
       brow.rotation.z = side * (style % 2 ? 0.13 : -0.08)
@@ -199,6 +205,9 @@ export class Passenger {
 
   setStunned(stunned: boolean, time = 0) {
     this.stars.visible = stunned
+    this.eyeWhites.forEach(eye => { eye.visible = !stunned })
+    this.pupils.forEach(eye => { eye.visible = !stunned })
+    this.closedLids.forEach(lid => { lid.visible = stunned })
     if (!stunned) return
     this.stars.children.forEach((star, index) => {
       const angle = time * 3 + index * Math.PI * 2 / 3

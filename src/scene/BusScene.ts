@@ -240,6 +240,15 @@ export class BusScene {
     for (const leaf of this.doorLeaves)
       leaf.group.position.z = leaf.z + leaf.side * 0.54 * this.doorAmount[leaf.door]
   }
+  passengerForObject(object: THREE.Object3D): Passenger | undefined {
+    for (let node: THREE.Object3D | null = object; node; node = node.parent) {
+      if (node === this.originalDriver.root) return this.originalDriver
+      if (node === this.replacementDriver.root) return this.replacementDriver
+      const passenger = this.passengers.find(p => p.root === node)
+      if (passenger) return passenger
+    }
+    return undefined
+  }
   get currentDriver() { return this.driver }
   get driverStunned() { return this.driverStun > 0 }
   stunDriver() { this.driverStun = 10; this.driver.setStunned(true) }
@@ -263,8 +272,8 @@ export class BusScene {
     if (this.driverStun > 0) {
       this.driverStun = Math.max(0, this.driverStun - dt)
       this.driver.setStunned(true, elapsed + this.driverStun)
-      head.rotation.x = 0.18
-      head.rotation.y = Math.sin(this.driverStun * 4) * 0.15
+      head.rotation.x = 1.05
+      head.rotation.y = Math.sin(this.driverStun * 2) * 0.06
       this.driver.aimEyes(0, 0)
       return false
     }
