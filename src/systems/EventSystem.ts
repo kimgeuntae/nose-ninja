@@ -52,7 +52,7 @@ export class MirrorCheckSystem {
       this.checkingFor = Math.max(0, this.checkingFor - dt)
       if (!this.active) this.untilCheck = 26 + Math.random() * 12
     } else {
-      this.untilCheck -= dt * (1 + 1.2 * (1 - Math.exp(-pickingSeconds / 55)))
+      this.untilCheck -= dt * (1 + 0.35 * (1 - Math.exp(-Math.max(0, pickingSeconds) / 240)))
       if (this.untilCheck <= 0) {
         this.checkingFor = MIRROR_CHECK_DURATION
       }

@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { EYE } from '../scene/BusScene'
 import type { Passenger, Persona } from './Passenger'
-import { createAttention, gazeDelay, glanceChance, pickingPressure, type AttentionProfile } from './GazeTiming'
+import { createAttention, gazeDelay, glanceChance, attentionRate, type AttentionProfile } from './GazeTiming'
 import { gazeHits } from './GazeGeometry'
 import { poleBlocksSight } from '../scene/BusPoles'
 import { SleepCycle } from './SleepCycle'
@@ -105,7 +105,7 @@ export class PassengerAI {
       this.state = idle
       this.remaining = 8 + Math.random() * 12
     }
-    const pressureScale = 1 + 1.35 * pickingPressure(pickingSeconds)
+    const pressureScale = attentionRate(pickingSeconds)
     if (this.state !== 'LookingAtPlayer' && this.state !== 'Suspicious')
       this.remaining *= this.lastPressureScale / pressureScale
     this.lastPressureScale = pressureScale

@@ -35,10 +35,22 @@ export function makePassenger(place: Place, usedLooks: ReadonlySet<number>, rand
   return { x: place.x, z: place.z, yaw: place.yaw, pose: place.pose, skin, coat, hair, style, persona, appearanceId }
 }
 
-export function initialPopulation(random = Math.random): { spec: PassengerSpec; place: Place }[] {
-  const count = 3 + Math.floor(random() * 5)
+const previewSeats = [0, 3, 6, 9]
+export function previewPopulation(): { spec: PassengerSpec; place: Place }[] {
+  return previewSeats.map((seatIndex, appearanceId) => {
+    const place = seatPlaces[seatIndex]
+    const [skin, coat, hair, style] = looks[appearanceId]
+    const persona = (['phone', 'book', 'window', 'observer'] as const)[appearanceId]
+    return { place, spec: { x: place.x, z: place.z, yaw: place.yaw, pose: place.pose,
+      skin, coat, hair, style, persona, appearanceId } }
+  })
+}
+
+export function initialPopulation(random = Math.random, excludePreview = false): { spec: PassengerSpec; place: Place }[] {
+  const counts = [3, 5, 6, 7, 8]
+  const count = excludePreview ? counts[Math.floor(random() * counts.length)] : 3 + Math.floor(random() * 5)
   const places = shuffled(seatPlaces, random).slice(0, count)
-  const used = new Set<number>()
+  const used = new Set<number>(excludePreview ? [0, 1, 2, 3] : [])
   return places.map(place => {
     const spec = makePassenger(place, used, random)
     used.add(spec.appearanceId!)

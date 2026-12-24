@@ -104,7 +104,7 @@ export class Game {
     this.aim.cancel()
     this.bus.resetDriverStun()
     this.flight.clear()
-    if (this.state === 'over') this.passengers.reset()
+    this.passengers.reset()
     this.bus.clearDetection()
     this.input.reset()
     this.wasPicking = false
@@ -184,7 +184,7 @@ export class Game {
         }
       } else {
         this.bus.updateDriver(dt, false)
-        if (this.state === 'start') this.passengers.update(dt, 0, 5, 0)
+        if (this.state === 'start') this.passengers.update(0, 0, 5, 0)
       }
       if (this.state === 'playing' && this.aim.active) {
         const direction = this.aim.direction(this.bus.camera, this.flight.origin)

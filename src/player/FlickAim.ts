@@ -3,6 +3,16 @@ import { CHARGE_SECONDS } from './FlickPhysics'
 
 export type AimDevice = 'mouse' | 'keyboard'
 
+const aimBounds = new THREE.Box3(
+  new THREE.Vector3(-2.22, 0.03, -6.9),
+  new THREE.Vector3(2.22, 2.78, 5.9),
+)
+
+function aimSurface(origin: THREE.Vector3, direction: THREE.Vector3) {
+  return new THREE.Ray(origin, direction).intersectBox(aimBounds, new THREE.Vector3())
+    ?? origin.clone().addScaledVector(direction, 10)
+}
+
 export class FlickAim {
   active = false
   private device: AimDevice = 'keyboard'
@@ -39,17 +49,22 @@ export class FlickAim {
     if (this.device === 'keyboard') {
       const horizontal = Number(this.arrows.has('ArrowRight')) - Number(this.arrows.has('ArrowLeft'))
       const vertical = Number(this.arrows.has('ArrowUp')) - Number(this.arrows.has('ArrowDown'))
-      this.yaw = THREE.MathUtils.clamp(this.yaw + horizontal * dt * 0.85, -1.05, 1.05)
-      this.pitch = THREE.MathUtils.clamp(this.pitch + vertical * dt * 0.55, -0.65, 0.55)
+      this.yaw = THREE.MathUtils.clamp(this.yaw + horizontal * dt * 1.1, -1.48, 1.48)
+      this.pitch = THREE.MathUtils.clamp(this.pitch + vertical * dt * 0.75, -1.1, 1.1)
     }
   }
 
   direction(camera: THREE.PerspectiveCamera, origin: THREE.Vector3) {
     camera.updateMatrixWorld()
     if (this.device === 'mouse') {
-      const point = new THREE.Vector3(this.pointer.x, this.pointer.y, 0.5).unproject(camera)
+      // Give the outer edges of the screen enough range to reach both bus walls,
+      // including on narrow displays.
+      const horizontalRange = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect
+      const edgeGain = Math.max(1, 2.5 / horizontalRange)
+      const x = this.pointer.x * (1 + (edgeGain - 1) * Math.abs(this.pointer.x) ** 8)
+      const point = new THREE.Vector3(x, this.pointer.y, 0.5).unproject(camera)
       const ray = point.sub(camera.position).normalize()
-      return camera.position.clone().addScaledVector(ray, 10).sub(origin).normalize()
+      return aimSurface(camera.position, ray).sub(origin).normalize()
     }
     const cp = Math.cos(this.pitch)
     return new THREE.Vector3(Math.sin(this.yaw) * cp, Math.sin(this.pitch), -Math.cos(this.yaw) * cp)
@@ -58,8 +73,9 @@ export class FlickAim {
 
   screenPosition(camera: THREE.PerspectiveCamera, origin: THREE.Vector3) {
     if (this.device === 'mouse') return this.pointer.clone()
-    const projected = origin.clone().addScaledVector(this.direction(camera, origin), 10).project(camera)
-    return new THREE.Vector2(projected.x, projected.y)
+    const projected = aimSurface(origin, this.direction(camera, origin)).project(camera)
+    return new THREE.Vector2(THREE.MathUtils.clamp(projected.x, -0.96, 0.96),
+      THREE.MathUtils.clamp(projected.y, -0.96, 0.96))
   }
 
   attach(isPlaying: () => boolean, fire: (power: number) => void) {

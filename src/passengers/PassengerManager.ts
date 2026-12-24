@@ -3,7 +3,7 @@ import { BusScene, EYE } from '../scene/BusScene'
 import type { Passenger, PassengerSpec } from './Passenger'
 import { PassengerAI } from './PassengerAI'
 import { allocatePlace, type Place } from './Seating'
-import { initialPopulation, makePassenger } from './Population'
+import { initialPopulation, makePassenger, previewPopulation } from './Population'
 import { fallAngle, FALL_DURATION } from './PassengerFall'
 
 type Motion = 'stationary' | 'walking' | 'sitting' | 'standing-up'
@@ -31,16 +31,23 @@ export class PassengerManager {
   private braking = false
   private nextDrunk = 70 + Math.random() * 65
   private argumentPair = new Set<Passenger>()
-  constructor(private bus: BusScene, private onStep?: (x: number, z: number) => void) { this.reset() }
-  reset() {
+  constructor(private bus: BusScene, private onStep?: (x: number, z: number) => void) { this.reset(true) }
+  reset(preview = false) {
     for (const p of this.bus.passengers) this.bus.scene.remove(p.root)
     this.bus.passengers.length = 0
-    this.riders = initialPopulation().map(({ spec, place }) => this.create(spec, place, true))
+    this.riders = (preview ? previewPopulation() : initialPopulation(Math.random, true)).map(({ spec, place }) => this.create(spec, place, true))
     const seated = this.riders.filter(r => r.place.pose === 'seated')
-    const napCount = Math.min(seated.length, 1 + Math.floor(Math.random() * 3))
+    const napCount = preview ? 1 : Math.min(seated.length, 1 + Math.floor(Math.random() * 3))
     for (let i = 0; i < napCount; i++) {
-      const [rider] = seated.splice(Math.floor(Math.random() * seated.length), 1)
-      rider.ai.sleepFor(15 + Math.random() * 25)
+      const [rider] = seated.splice(preview ? 2 : Math.floor(Math.random() * seated.length), 1)
+      rider.ai.sleepFor(preview ? 30 : 15 + Math.random() * 25)
+    }
+    if (preview) {
+      for (const rider of this.riders) {
+        const p = rider.passenger
+        p.head.rotation.x = rider.ai.state === 'Sleeping' || p.spec.persona === 'phone' || p.spec.persona === 'book' ? 0.4 : 0
+        p.head.rotation.y = p.spec.persona === 'window' ? (p.spec.x > 0 ? -0.85 : 0.85) : 0
+      }
     }
     this.nextArrival = 8
     this.nextExit = 40
